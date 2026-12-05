@@ -5,42 +5,36 @@ function element(tag, text, parent) {
   parent.append(el);
   return el;
 }
-function svg(tag, attributes, parent = byId('graph')) {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [key, value] of Object.entries(attributes)) el.setAttribute(key, value);
-  parent.append(el);
-  return el;
-}
-
 const topicSelect = byId('topic');
 const groupSelect = byId('group');
-const topicsByName = new Map(meetupTopics.map(topic => [topic.name, topic]));
+const topicsByName = new Map(meetupTopics.map(topic => [topic.name,{...topic,groups:[]}]));
+for (const group of meetupGroups) {
+  if (!topicsByName.has(group.topic)) {
+    topicsByName.set(group.topic,{name:group.topic,family:group.family,overlaps:[],groups:[]});
+  }
+  topicsByName.get(group.topic).groups.push(group);
+}
+const availableTopics = [...topicsByName.values()].filter(topic => topic.groups.length);
 let currentTopic;
-for (const family of new Set(meetupTopics.map(topic => topic.family))) {
+for (const family of new Set(availableTopics.map(topic => topic.family))) {
   const optgroup = document.createElement('optgroup');
   optgroup.label = family;
-  for (const topic of meetupTopics.filter(row => row.family === family)) {
-    optgroup.append(new Option(`${topic.name} (${topic.count})`, topic.name));
+  for (const topic of availableTopics.filter(row => row.family === family)) {
+    optgroup.append(new Option(topic.name, topic.name));
   }
   topicSelect.append(optgroup);
 }
 
-function selectTopic(name, updateUrl = true) {
-  currentTopic = topicsByName.get(name) || meetupTopics[0];
+function selectTopic(name, groupId) {
+  const next = topicsByName.get(name);
+  currentTopic = next?.groups.length ? next : availableTopics[0];
   topicSelect.value = currentTopic.name;
-  if (updateUrl) {
-    const url = new URL(location.href);
-    url.searchParams.set('topic', currentTopic.name);
-    history.replaceState(null, '', url);
-  }
   groupSelect.replaceChildren();
-  for (let start = 0; start < currentTopic.count; start += 30) {
-    groupSelect.add(new Option(`Participants ${start + 1}–${Math.min(start + 30, currentTopic.count)}`, start));
+  for (const group of currentTopic.groups) {
+    groupSelect.add(new Option(`${group.label} (${group.names.length})`, group.id));
   }
-  groupSelect.disabled = currentTopic.count <= 30;
-  byId('subject-family').textContent = currentTopic.family;
-  byId('subject').textContent = currentTopic.name;
-  byId('subject-summary').textContent = `${currentTopic.count} registrants reported a related interest.`;
+  groupSelect.value = currentTopic.groups.some(group => group.id === groupId) ? groupId : currentTopic.groups[0].id;
+  groupSelect.disabled = currentTopic.groups.length === 1;
   const overlap = byId('overlap');
   overlap.replaceChildren();
   if (!currentTopic.overlaps.length) element('p', 'No overlapping topics shown.', overlap).className = 'note';
@@ -58,54 +52,39 @@ function selectTopic(name, updateUrl = true) {
   drawNetwork();
 }
 function drawNetwork() {
-  byId('graph').replaceChildren();
+  const group = currentTopic.groups.find(item => item.id === groupSelect.value);
+  const graph = byId('graph');
+  graph.replaceChildren();
   byId('node-detail').textContent = '';
-  const start = Number(groupSelect.value);
-  const count = Math.min(30, currentTopic.count - start);
-  const center = {x:300,y:170};
-  const innerCount = count > 16 ? 10 : 0;
-  const active = [];
-  const coordinates = Array.from({length:count}, (_, index) => {
-    const inner = index < innerCount;
-    const size = inner ? innerCount : count - innerCount;
-    const position = inner ? index : index - innerCount;
-    const angle = position / size * Math.PI * 2 - Math.PI / 2 + (inner ? .14 : 0);
-    return {
-      x:center.x + Math.cos(angle)*(inner ? 122 : 240),
-      y:center.y + Math.sin(angle)*(inner ? 83 : 138),
-      number:start + index + 1
-    };
-  });
-  svg('ellipse', {cx:center.x,cy:center.y,rx:240,ry:138,class:'orbit'});
-  if (innerCount) svg('ellipse', {cx:center.x,cy:center.y,rx:122,ry:83,class:'orbit'});
-  for (const point of coordinates) {
-    svg('line', {x1:center.x,y1:center.y,x2:point.x,y2:point.y,class:'edge'});
-  }
-  svg('rect', {x:196,y:146,width:208,height:48,rx:12,class:'hub'});
-  const hubText = svg('text',{x:center.x,y:175,'text-anchor':'middle',class:'hub-label'});
-  hubText.textContent = currentTopic.name.length > 26 ? currentTopic.name.slice(0,25)+'…' : currentTopic.name;
-  svg('title',{},hubText).textContent = currentTopic.name;
-  for (const point of coordinates) {
-    const label = `Anonymous participant ${point.number}`;
-    const node = svg('g',{role:'button',tabindex:0,'aria-label':label,'aria-pressed':'false'});
-    svg('circle',{cx:point.x,cy:point.y,r:13,class:'graph-person'},node);
-    svg('text',{x:point.x,y:point.y+4,'text-anchor':'middle',class:'person-label'},node).textContent = point.number;
-    svg('title',{},node).textContent = label;
-    const select = () => {
-      for (const previous of active.splice(0)) previous.setAttribute('aria-pressed','false');
-      node.setAttribute('aria-pressed','true');
-      active.push(node);
-      byId('node-detail').textContent = `${label} · ${currentTopic.name}`;
-    };
-    node.onclick = select;
-    node.onkeydown = event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); }
+  byId('subject-family').textContent = currentTopic.name;
+  byId('subject').textContent = group.label;
+  byId('subject-summary').textContent = `${group.names.length} in this group · ${currentTopic.groups.length} ${currentTopic.groups.length===1?'group':'groups'} in this topic`;
+  const url = new URL(location.href);
+  url.searchParams.set('topic', currentTopic.name);
+  url.searchParams.set('group', group.id);
+  history.replaceState(null, '', url);
+  element('h3',group.label,graph).className = 'graph-hub';
+  const list = element('ul','',graph);
+  list.className = 'graph-people';
+  let active = null;
+  for (const name of group.names) {
+    const row = element('li','',list);
+    const person = element('button', name, row);
+    person.className = 'graph-name';
+    person.type = 'button';
+    person.setAttribute('aria-pressed','false');
+    person.onclick = () => {
+      active?.setAttribute('aria-pressed','false');
+      person.setAttribute('aria-pressed','true');
+      active = person;
+      byId('node-detail').textContent = name;
     };
   }
 }
 topicSelect.onchange = () => selectTopic(topicSelect.value);
-groupSelect.onchange = drawNetwork;
-selectTopic(new URL(location.href).searchParams.get('topic'), false);
+groupSelect.onchange = () => drawNetwork();
+const selection = new URL(location.href).searchParams;
+selectTopic(selection.get('topic'), selection.get('group'));
 
 const repository = 'https://github.com/fintie/neurips2026';
 const api = 'https://api.github.com/repos/fintie/neurips2026/issues';
