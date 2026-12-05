@@ -16,6 +16,7 @@ for (const group of meetupGroups) {
 }
 const availableTopics = [...topicsByName.values()].filter(topic => topic.groups.length);
 let currentTopic;
+topicSelect.replaceChildren();
 for (const family of new Set(availableTopics.map(topic => topic.family))) {
   const optgroup = document.createElement('optgroup');
   optgroup.label = family;
@@ -58,6 +59,7 @@ function drawNetwork() {
   byId('node-detail').textContent = '';
   byId('subject-family').textContent = currentTopic.name;
   byId('subject').textContent = group.label;
+  byId('focus-note').hidden = !group.suggestedFocus;
   byId('subject-summary').textContent = `${group.names.length} in this group · ${currentTopic.groups.length} ${currentTopic.groups.length===1?'group':'groups'} in this topic`;
   const url = new URL(location.href);
   url.searchParams.set('topic', currentTopic.name);
