@@ -81,19 +81,24 @@ function openProfile(member, group) {
   byId('profile-group').textContent = group.label;
   const links = byId('profile-links');
   links.replaceChildren();
-  for (const [platform,href] of [['LinkedIn',member.linkedin],['X / Twitter',member.twitter]]) {
+  const contacts = [
+    {label:'Email',text:member.email,href:member.email ? `mailto:${encodeURIComponent(member.email).replace('%40','@')}` : ''},
+    {label:'LinkedIn',text:'Open LinkedIn',href:member.linkedin},
+    {label:'X / Twitter',text:'Open X / Twitter',href:member.twitter}
+  ].filter(contact => contact.href);
+  for (const {label,text,href} of contacts) {
     const row = element('div','',links);
-    element('dt',platform,row);
+    element('dt',label,row);
     const value = element('dd','',row);
-    if (href) {
-      const link = element('a',`Open ${platform}`,value);
-      link.href = href;
+    const link = element('a',text,value);
+    link.href = href;
+    if (!href.startsWith('mailto:')) {
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-    } else {
-      value.textContent = 'Not provided';
     }
   }
+  links.hidden = contacts.length === 0;
+  byId('profile-empty').hidden = contacts.length > 0;
   byId('profile').showModal();
 }
 topicSelect.onchange = () => selectTopic(topicSelect.value);
