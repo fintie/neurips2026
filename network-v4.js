@@ -32,7 +32,7 @@ function selectTopic(name, groupId) {
   topicSelect.value = currentTopic.name;
   groupSelect.replaceChildren();
   for (const group of currentTopic.groups) {
-    groupSelect.add(new Option(`${group.label} (${group.names.length})`, group.id));
+    groupSelect.add(new Option(`${group.label} (${group.members.length})`, group.id));
   }
   groupSelect.value = currentTopic.groups.some(group => group.id === groupId) ? groupId : currentTopic.groups[0].id;
   groupSelect.disabled = currentTopic.groups.length === 1;
@@ -56,11 +56,10 @@ function drawNetwork() {
   const group = currentTopic.groups.find(item => item.id === groupSelect.value);
   const graph = byId('graph');
   graph.replaceChildren();
-  byId('node-detail').textContent = '';
   byId('subject-family').textContent = currentTopic.name;
   byId('subject').textContent = group.label;
   byId('focus-note').hidden = !group.suggestedFocus;
-  byId('subject-summary').textContent = `${group.names.length} in this group · ${currentTopic.groups.length} ${currentTopic.groups.length===1?'group':'groups'} in this topic`;
+  byId('subject-summary').textContent = `${group.members.length} in this group · ${currentTopic.groups.length} ${currentTopic.groups.length===1?'group':'groups'} in this topic`;
   const url = new URL(location.href);
   url.searchParams.set('topic', currentTopic.name);
   url.searchParams.set('group', group.id);
@@ -68,20 +67,34 @@ function drawNetwork() {
   element('h3',group.label,graph).className = 'graph-hub';
   const list = element('ul','',graph);
   list.className = 'graph-people';
-  let active = null;
-  for (const name of group.names) {
+  for (const member of group.members) {
     const row = element('li','',list);
-    const person = element('button', name, row);
+    const person = element('button', member.name, row);
     person.className = 'graph-name';
     person.type = 'button';
-    person.setAttribute('aria-pressed','false');
-    person.onclick = () => {
-      active?.setAttribute('aria-pressed','false');
-      person.setAttribute('aria-pressed','true');
-      active = person;
-      byId('node-detail').textContent = name;
-    };
+    person.setAttribute('aria-haspopup','dialog');
+    person.onclick = () => openProfile(member, group);
   }
+}
+function openProfile(member, group) {
+  byId('profile-name').textContent = member.name;
+  byId('profile-group').textContent = group.label;
+  const links = byId('profile-links');
+  links.replaceChildren();
+  for (const [platform,href] of [['LinkedIn',member.linkedin],['X / Twitter',member.twitter]]) {
+    const row = element('div','',links);
+    element('dt',platform,row);
+    const value = element('dd','',row);
+    if (href) {
+      const link = element('a',`Open ${platform}`,value);
+      link.href = href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    } else {
+      value.textContent = 'Not provided';
+    }
+  }
+  byId('profile').showModal();
 }
 topicSelect.onchange = () => selectTopic(topicSelect.value);
 groupSelect.onchange = () => drawNetwork();
