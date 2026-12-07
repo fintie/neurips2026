@@ -1,4 +1,6 @@
 const hackathonRepo = 'https://github.com/fintie/neurips2026';
+const submissionDeadline = Date.parse(document.getElementById('submission-deadline').dateTime);
+const submissionsOpen = () => Date.now() < submissionDeadline;
 const workflowRecord = /^\[Hackathon\] \[(Team|Join|Accept|Decline|Progress|Final)\](?: #([1-9]\d*))? (.+)$/;
 const signupRecord = /^\[Meetup\]\s*\[Signup\]\s*\S/i;
 const participant = issue => issue.user?.id;
@@ -62,7 +64,7 @@ function hackathonState(rawIssues) {
       team.applications.set(actor, application);
     } else if (kind === 'Progress' && (captain || team.applications.get(actor)?.status === 'Accepted') && textValue(issue.body)) {
       team.progress.push({issue,title});
-    } else if (kind === 'Final' && captain && fields.get('Summary')) {
+    } else if (kind === 'Final' && captain && Date.parse(issue.created_at) < submissionDeadline && fields.get('Summary')) {
       const repository = httpsLink(fields.get('Repository'));
       const demo = httpsLink(fields.get('Demo'));
       if (repository || demo) team.submissions.push({issue,title,summary:fields.get('Summary'),repository,demo});
@@ -137,6 +139,10 @@ function openWorkflowForm(kind, team) {
   form.onsubmit = event => {
     event.preventDefault();
     feedback.textContent = '';
+    if (kind === 'Final' && !submissionsOpen()) {
+      feedback.textContent = 'The final submission deadline has passed.';
+      return;
+    }
     const values = definition.fields.map(field => [field,textValue(inputs.get(field.key).value)]);
     const missing = values.find(([field,value]) => !field.optional && !value);
     if (missing) { inputs.get(missing[0].key).focus(); return; }
@@ -155,6 +161,7 @@ function openWorkflowForm(kind, team) {
 
 function renderWorkflow(rawIssues) {
   const {teams,registrations} = hackathonState(rawIssues);
+  document.getElementById('deadline-status').hidden = submissionsOpen();
   const container = document.getElementById('workflow-teams');
   const status = document.getElementById('workflow-status');
   status.textContent = `${registrations} registered · ${teams.length} ${teams.length===1?'team':'teams'} · ${teams.filter(team=>team.submissions.length).length} with a final submission`;
@@ -178,7 +185,11 @@ function renderWorkflow(rawIssues) {
     actions.className='actions';
     workflowButton('Request to join',()=>openWorkflowForm('Join',team),actions);
     workflowButton('Post progress',()=>openWorkflowForm('Progress',team),actions);
-    workflowButton('Submit final (captain)',()=>openWorkflowForm('Final',team),actions,'primary');
+    if (submissionsOpen()) {
+      workflowButton('Submit final (captain)',()=>openWorkflowForm('Final',team),actions,'primary');
+    } else {
+      workflowText('span','Final submissions closed',actions);
+    }
     workflowLink('Team thread',issueLink(team.issue.number),actions);
     if (team.applications.size) workflowText('h4','Join requests',panel);
     for (const request of team.applications.values()) {
