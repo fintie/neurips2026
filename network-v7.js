@@ -180,9 +180,17 @@ async function loadThreads() {
   const controller = new AbortController();
   request = controller;
   boardStatus.textContent = 'Loading discussions…';
+  byId('workflow-status').textContent = 'Loading the team board…';
   try {
-    const response = await githubJson(`${api}?state=open&sort=updated&direction=desc&per_page=50`, controller.signal);
-    issues = response.flatMap(issue => {
+    const response = [];
+    for (let page = 1; ; page++) {
+      const batch = await githubJson(`${api}?state=all&sort=created&direction=asc&per_page=100&page=${page}`, controller.signal);
+      response.push(...batch);
+      if (batch.length < 100) break;
+    }
+    if (controller.signal.aborted) return;
+    renderWorkflow(response);
+    issues = response.filter(issue=>issue.state==='open').sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).flatMap(issue => {
       const match = issue.title.match(threadTitle);
       return match && !issue.pull_request && issue.user
         ? [{...issue,kind:postKind(match[1]),displayTitle:match[2]}]
@@ -193,9 +201,11 @@ async function loadThreads() {
   } catch (error) {
     if (error.name === 'AbortError') return;
     boardStatus.textContent = 'Couldn’t load discussions. Try Refresh or use the GitHub link below.';
+    byId('workflow-status').textContent = 'Couldn’t refresh team records. Try Refresh teams.';
   }
 }
 byId('refresh').onclick = loadThreads;
+byId('refresh-workflow').onclick = loadThreads;
 filter.onchange = renderThreads;
 function openComposer(kind) {
   composer.hidden = false;

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Explore the NeurIPS Meetup research network, introduce yourself, and find collaborators."><title>Research Connect · NeurIPS Meetup</title><link rel="stylesheet" href="network-v6.css"><script defer src="topic-counts-v3.js"></script><script defer src="named-groups-v4.js"></script><script defer src="network-v6.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Explore the NeurIPS Meetup research network, introduce yourself, and find collaborators."><title>Research Connect · NeurIPS Meetup</title><link rel="stylesheet" href="network-v7.css"><script defer src="topic-counts-v3.js"></script><script defer src="named-groups-v4.js"></script><script defer src="hackathon-v1.js"></script><script defer src="network-v7.js"></script></head>
 <body>
 <header class="site-header"><div class="shell mast"><a href="./" class="brand" aria-label="NextGenius Research Connect"><span class="brand-mark" aria-hidden="true">NG</span><span>NextGenius<br><strong>Research Connect</strong></span></a><nav aria-label="Main navigation"><a href="#network">Research network</a><a href="#hackathon">Hackathon</a><a href="#discussions">Discussions</a><a href="https://luma.com/bafr55ap">Luma event</a></nav></div></header>
 <main class="shell">
@@ -19,6 +19,12 @@
 <div><label for="signup-availability">Availability and time zone</label><input id="signup-availability" maxlength="120" placeholder="e.g. evenings, Sydney time" required></div></div>
 <label for="signup-goal">What would you like to build?</label><textarea id="signup-goal" rows="2" maxlength="450" placeholder="An idea or research direction (optional)"></textarea>
 <div class="actions"><button class="primary" type="submit">Continue to publish signup on GitHub</button><button class="outline" type="button" id="cancel-signup">Cancel</button></div></form>
+<section class="workflow" aria-labelledby="workflow-title">
+<div class="section-head"><div><h3 id="workflow-title">Teams &amp; submissions</h3><p>Register first. Then create a team or request to join one. Captains confirm requests and submit the final project.</p></div><div class="actions"><button class="primary" id="create-team" type="button">Create a team</button><button class="outline" id="refresh-workflow" type="button">Refresh teams</button></div></div>
+<p id="workflow-status" class="note" role="status">Loading the team board…</p>
+<div id="workflow-teams"></div>
+<p class="note">After publishing on GitHub, return here and refresh. Use the same GitHub account for each step. Team records and submission receipts are public.</p>
+</section>
 <div class="hackathon-actions"><article><h3>Find teammates</h3><p>Browse team needs or tell others what roles you’re looking for.</p><div class="actions"><button class="outline" type="button" data-browse="Hackathon">Browse teams</button><button class="outline" type="button" data-compose="Hackathon">Recruit teammates</button></div></article>
 <article><h3>Share a project</h3><p>Post your idea, what’s working, and where you need feedback.</p><div class="actions"><button class="outline" type="button" data-browse="Project">Browse projects</button><button class="outline" type="button" data-compose="Project">Post a project</button></div></article>
 <article><h3>Get help</h3><p>Ask a question about tools, data, or getting started.</p><div class="actions"><button class="outline" type="button" data-browse="Help">Browse Q&amp;A</button><button class="outline" type="button" data-compose="Help">Ask a question</button></div></article></div>
@@ -29,6 +35,10 @@
 <div class="panel board"><div class="board-controls"><div><label for="thread-kind">Filter discussions</label><select id="thread-kind"><option value="">All discussions</option><option value="Signup">Hackathon signups</option><option value="Intro">Introductions</option><option value="Research">Research &amp; papers</option><option value="Hackathon">Hackathon teams</option><option value="Project">Hackathon projects</option><option value="Help">Hackathon Q&amp;A</option></select></div><button type="button" class="outline" id="refresh">Refresh</button></div><p class="note" id="board-status" role="status">Loading discussions…</p><div id="threads"></div><p class="note board-footer"><a href="https://github.com/fintie/neurips2026/issues?q=is%3Aissue+%22%5BMeetup%5D%22">View all threads on GitHub</a></p></div></section>
 <section class="panel event" aria-labelledby="event-title"><div><h2 id="event-title">NextGenius NeurIPS Meetup</h2><p>December 6–12, 2026 · Sydney, Australia</p><div class="actions"><a class="outline" href="https://luma.com/bafr55ap">View Luma event</a><a href="https://campus.nextgenius.com.au">Virtual Campus</a></div></div></section>
 </main>
+<dialog id="workflow-dialog" aria-labelledby="workflow-heading">
+<div class="profile-head"><div><h2 id="workflow-heading"></h2><p id="workflow-instructions"></p></div><form method="dialog"><button type="submit" class="outline">Close</button></form></div>
+<form id="workflow-form"><div id="workflow-fields"></div><p id="workflow-feedback" class="note" role="status"></p><button class="primary" type="submit">Continue on GitHub</button></form>
+</dialog>
 <dialog id="profile" aria-labelledby="profile-name" aria-describedby="profile-group">
 <div class="profile-head"><div><p class="eyebrow">Participant profile</p><h2 id="profile-name"></h2><p id="profile-group"></p></div><form method="dialog"><button type="submit" class="outline" autofocus>Close<span class="sr-only"> profile</span></button></form></div>
 <dl class="profile-links" id="profile-links"></dl>

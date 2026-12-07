@@ -1,0 +1,209 @@
+const hackathonRepo = 'https://github.com/fintie/neurips2026';
+const workflowRecord = /^\[Hackathon\] \[(Team|Join|Accept|Decline|Progress|Final)\](?: #([1-9]\d*))? (.+)$/;
+const signupRecord = /^\[Meetup\]\s*\[Signup\]\s*\S/i;
+const participant = issue => issue.user?.id;
+const issueLink = number => `${hackathonRepo}/issues/${number}`;
+const textValue = value => typeof value === 'string' ? value.trim() : '';
+
+function httpsLink(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+  } catch { return ''; }
+}
+
+function workflowFields(body) {
+  const values = new Map();
+  for (const line of (body || '').split(/\r?\n/)) {
+    const separator = line.indexOf(': ');
+    if (separator < 0) continue;
+    const label = line.slice(0, separator);
+    if (!values.has(label)) values.set(label, line.slice(separator + 2).trim());
+  }
+  return values;
+}
+
+function hackathonState(rawIssues) {
+  const teams = new Map();
+  const applications = new Map();
+  const signups = new Set();
+  const registered = issue => signups.has(participant(issue));
+  const byOrder = rawIssues.filter(issue => !issue.pull_request && participant(issue))
+    .sort((a,b) => a.number-b.number);
+  for (const issue of byOrder) {
+    if (signupRecord.test(issue.title)) { signups.add(participant(issue)); continue; }
+    const match = issue.title.match(workflowRecord);
+    if (!match) continue;
+    const [,kind,reference,title] = match;
+    const ref = Number(reference);
+    const actor = participant(issue);
+    const fields = workflowFields(issue.body);
+    if (kind === 'Team') {
+      if (!reference && registered(issue) && textValue(issue.body)) {
+        teams.set(issue.number,{issue,title,applications:new Map(),progress:[],submissions:[]});
+      }
+      continue;
+    }
+    if (!ref) continue;
+    if (kind === 'Accept' || kind === 'Decline') {
+      const application = applications.get(ref);
+      if (application && actor === participant(application.team.issue)) {
+        application.status = kind === 'Accept' ? 'Accepted' : 'Declined';
+        application.decision = issue;
+      }
+      continue;
+    }
+    const team = teams.get(ref);
+    if (!team) continue;
+    const captain = actor === participant(team.issue);
+    if (kind === 'Join' && registered(issue) && !captain && !team.applications.has(actor) && textValue(issue.body)) {
+      const application = {issue,team,status:'Pending'};
+      applications.set(issue.number, application);
+      team.applications.set(actor, application);
+    } else if (kind === 'Progress' && (captain || team.applications.get(actor)?.status === 'Accepted') && textValue(issue.body)) {
+      team.progress.push({issue,title});
+    } else if (kind === 'Final' && captain && fields.get('Summary')) {
+      const repository = httpsLink(fields.get('Repository'));
+      const demo = httpsLink(fields.get('Demo'));
+      if (repository || demo) team.submissions.push({issue,title,summary:fields.get('Summary'),repository,demo});
+    }
+  }
+  return {teams:[...teams.values()].reverse(),registrations:signups.size};
+}
+
+const workflowForms = {
+  Team:{heading:'Create a team',instructions:'Register first. The GitHub account that creates the team is its captain.',fields:[
+    {label:'Team name',key:'title',max:90},{label:'Project idea',key:'Idea',max:380},{label:'Roles you need',key:'Looking for',max:180}]},
+  Join:{heading:'Request to join',instructions:'Register first and use the same GitHub account for this request.',fields:[
+    {label:'Skills and how you’d contribute',key:'Contribution',max:300}]},
+  Progress:{heading:'Post a progress update',instructions:'The captain and confirmed team members can post updates.',fields:[
+    {label:'Milestone',key:'title',max:90},{label:'What you completed',key:'Progress',max:420},{label:'Next steps or blockers',key:'Next steps',max:240,optional:true}]},
+  Final:{heading:'Submit the final project',instructions:'The team captain submits one or more HTTPS links. GitHub records the receipt number and submission time.',fields:[
+    {label:'Project title',key:'title',max:90},{label:'What you built',key:'Summary',max:380},
+    {label:'Repository URL',key:'Repository',max:200,type:'url',optional:true},
+    {label:'Demo or video URL',key:'Demo',max:200,type:'url',optional:true}]},
+};
+
+function recordDraft(kind, title, ref, body) {
+  const url = new URL(hackathonRepo+'/issues/new');
+  url.searchParams.set('title',`[Hackathon] [${kind}]${ref ? ` #${ref}` : ''} ${title}`);
+  url.searchParams.set('body',body);
+  return url.href;
+}
+
+function workflowText(tag, text, parent) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+function workflowLink(text, href, parent) {
+  const link = workflowText('a',text,parent);
+  link.href = href;
+  return link;
+}
+
+function workflowButton(text, handler, parent, className = 'outline') {
+  const button = workflowText('button', text, parent);
+  button.type = 'button';
+  button.className = className;
+  button.onclick = handler;
+  return button;
+}
+
+function openWorkflowForm(kind, team) {
+  const definition = workflowForms[kind];
+  const dialog = document.getElementById('workflow-dialog');
+  const form = document.getElementById('workflow-form');
+  const fields = document.getElementById('workflow-fields');
+  const feedback = document.getElementById('workflow-feedback');
+  document.getElementById('workflow-heading').textContent=definition.heading;
+  document.getElementById('workflow-instructions').textContent = definition.instructions;
+  fields.replaceChildren();
+  feedback.textContent = '';
+  const inputs = new Map();
+  for (const field of definition.fields) {
+    const id = 'workflow-field-'+inputs.size;
+    const label = workflowText('label',field.label+(field.optional?' (optional)':''),fields);
+    label.htmlFor = id;
+    const input = workflowText('input','',fields);
+    input.id = id;
+    input.type = field.type || 'text';
+    input.required = !field.optional;
+    input.maxLength = field.max;
+    inputs.set(field.key,input);
+  }
+  form.onsubmit = event => {
+    event.preventDefault();
+    feedback.textContent = '';
+    const values = definition.fields.map(field => [field,textValue(inputs.get(field.key).value)]);
+    const missing = values.find(([field,value]) => !field.optional && !value);
+    if (missing) { inputs.get(missing[0].key).focus(); return; }
+    const links = values.filter(([field,value]) => field.type === 'url' && value);
+    if (kind === 'Final' && (!links.length || links.some(([,value]) => !httpsLink(value)))) {
+      feedback.textContent = 'Enter at least one valid HTTPS repository or demo link.';
+      return;
+    }
+    const title = inputs.get('title')?.value.trim() || `Join ${team.title}`;
+    const body = values.filter(([field,value]) => field.key !== 'title' && value)
+      .map(([field,value]) => `${field.key}: ${value}`).join('\n\n');
+    location.assign(recordDraft(kind,title,team?.issue.number,body));
+  };
+  dialog.showModal();
+}
+
+function renderWorkflow(rawIssues) {
+  const {teams,registrations} = hackathonState(rawIssues);
+  const container = document.getElementById('workflow-teams');
+  const status = document.getElementById('workflow-status');
+  status.textContent = `${registrations} registered · ${teams.length} ${teams.length===1?'team':'teams'} · ${teams.filter(team=>team.submissions.length).length} with a final submission`;
+  container.replaceChildren();
+  if (!teams.length) {
+    workflowText('p','No teams yet. Register and create a team to get started.',container);
+    return;
+  }
+  for (const team of teams) {
+    const details = workflowText('details','',container);
+    details.className = 'team-entry';
+    const members = [...team.applications.values()].filter(request => request.status === 'Accepted');
+    const summary = workflowText('summary',`${team.title} · ${members.length+1} ${members.length?'members':'member'}`,details);
+    if (team.submissions.length) workflowText('span',' · Final submitted',summary);
+    const panel = workflowText('div','',details);
+    panel.className = 'team-detail';
+    workflowText('p',`Captain: @${team.issue.user.login}`,panel);
+    workflowText('p',team.issue.body || '',panel).className = 'post-text';
+    workflowText('p',`Roster: ${[team.issue.user.login,...members.map(request=>request.issue.user.login)].map(name=>'@'+name).join(', ')}`,panel);
+    const actions = workflowText('div','',panel);
+    actions.className='actions';
+    workflowButton('Request to join',()=>openWorkflowForm('Join',team),actions);
+    workflowButton('Post progress',()=>openWorkflowForm('Progress',team),actions);
+    workflowButton('Submit final (captain)',()=>openWorkflowForm('Final',team),actions,'primary');
+    workflowLink('Team thread',issueLink(team.issue.number),actions);
+    if (team.applications.size) workflowText('h4','Join requests',panel);
+    for (const request of team.applications.values()) {
+      const row = workflowText('div','',panel);
+      row.className='workflow-row';
+      workflowLink(`@${request.issue.user.login} · ${request.status}`,issueLink(request.issue.number),row);
+      if (request.status === 'Pending') {
+        workflowLink('Accept (captain)',recordDraft('Accept','Approve join request',request.issue.number,'Captain approval.'),row);
+        workflowLink('Decline (captain)',recordDraft('Decline','Decline join request',request.issue.number,'Captain decision.'),row);
+      }
+    }
+    if (team.progress.length) workflowText('h4','Progress',panel);
+    for (const update of [...team.progress].reverse()) {
+      workflowLink(update.title,issueLink(update.issue.number),workflowText('div','',panel));
+    }
+    if (team.submissions.length) workflowText('h4','Final submissions',panel);
+    for (const entry of [...team.submissions].reverse()) {
+      const row = workflowText('div','',panel);
+      row.className='workflow-row';
+      workflowText('strong',entry.title,row);
+      workflowLink(`Receipt #${entry.issue.number} · ${new Date(entry.issue.created_at).toLocaleString()}`,issueLink(entry.issue.number),row);
+      if (entry.repository) workflowLink('Repository',entry.repository,row);
+      if (entry.demo) workflowLink('Demo',entry.demo,row);
+    }
+  }
+}
+
+document.getElementById('create-team').onclick = () => openWorkflowForm('Team');
