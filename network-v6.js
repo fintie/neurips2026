@@ -108,8 +108,8 @@ selectTopic(selection.get('topic'), selection.get('group'));
 
 const repository = 'https://github.com/fintie/neurips2026';
 const api = 'https://api.github.com/repos/fintie/neurips2026/issues';
-const categories = {Intro:'Introductions', Research:'Research & papers', Hackathon:'Hackathon teams'};
-const threadTitle = /^\[Meetup\]\s*\[(Intro|Research|Hackathon)\]\s*(.+)$/i;
+const categories = {Intro:'Introductions', Research:'Research & papers', Hackathon:'Hackathon teams', Project:'Hackathon projects', Help:'Hackathon Q&A', Signup:'Hackathon signups'};
+const threadTitle = /^\[Meetup\]\s*\[(Intro|Research|Hackathon|Project|Help|Signup)\]\s*(.+)$/i;
 const threadList = byId('threads');
 const boardStatus = byId('board-status');
 const filter = byId('thread-kind');
@@ -197,10 +197,56 @@ async function loadThreads() {
 }
 byId('refresh').onclick = loadThreads;
 filter.onchange = renderThreads;
-byId('start-post').onclick = () => {
+function openComposer(kind) {
   composer.hidden = false;
+  byId('post-kind').value = kind;
+  location.hash = 'discussions';
   byId('post-title').focus();
+}
+function publishDraft(kind, title, body) {
+  const draft = new URL(`${repository}/issues/new`);
+  draft.searchParams.set('title', `[Meetup] [${kind}] ${title}`);
+  draft.searchParams.set('body', body);
+  location.assign(draft.href);
+}
+const signup = byId('hackathon-signup');
+for (const button of document.querySelectorAll('[data-compose]')) {
+  button.onclick = () => {
+    if (button.dataset.compose === 'Signup') {
+      signup.hidden = false;
+      byId('signup-name').focus();
+    } else {
+      openComposer(button.dataset.compose);
+    }
+  };
+}
+for (const button of document.querySelectorAll('[data-browse]')) {
+  button.onclick = () => {
+    filter.value = button.dataset.browse;
+    renderThreads();
+    location.hash = 'discussions';
+    filter.focus();
+  };
+}
+byId('cancel-signup').onclick = () => {
+  signup.hidden = true;
+  document.querySelector('[data-compose="Signup"]').focus();
 };
+signup.onsubmit = event => {
+  event.preventDefault();
+  const fields = ['signup-name','signup-skills','signup-availability'];
+  const blank = fields.find(id => !byId(id).value.trim());
+  if (blank) { byId(blank).focus(); return; }
+  const name = byId('signup-name').value.trim();
+  const status = byId('signup-status').value;
+  const skills = byId('signup-skills').value.trim();
+  const availability = byId('signup-availability').value.trim();
+  const goal = byId('signup-goal').value.trim();
+  const body = [`Team status: ${status}`, `Skills or interests: ${skills}`, `Availability: ${availability}`];
+  if (goal) body.push(`Project interests: ${goal}`);
+  publishDraft('Signup',name,body.join('\n\n'));
+};
+byId('start-post').onclick = () => openComposer('Intro');
 byId('cancel-post').onclick = () => {
   composer.hidden = true;
   byId('start-post').focus();
@@ -213,10 +259,6 @@ composer.onsubmit = event => {
     byId(title ? 'post-text' : 'post-title').focus();
     return;
   }
-  const kind = byId('post-kind').value;
-  const draft = new URL(`${repository}/issues/new`);
-  draft.searchParams.set('title', `[Meetup] [${kind}] ${title}`);
-  draft.searchParams.set('body', body);
-  location.assign(draft.href);
+  publishDraft(byId('post-kind').value,title,body);
 };
 loadThreads();
