@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Explore the NeurIPS Meetup research network, introduce yourself, and find collaborators."><title>Research Connect · NeurIPS Meetup</title><meta name="theme-color" content="#256dbc"><link rel="icon" type="image/jpeg" href="assets/nextgenius-logo.jpg"><link rel="apple-touch-icon" href="assets/nextgenius-logo.jpg"><link rel="stylesheet" href="network-v9.css"><script defer src="topic-counts-v3.js"></script><script defer src="named-groups-v4.js"></script><script defer src="hackathon-v2.js"></script><script defer src="network-v7.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Explore the NeurIPS Meetup research network, introduce yourself, and find collaborators."><title>Research Connect · NeurIPS Meetup</title><meta name="theme-color" content="#256dbc"><link rel="icon" type="image/jpeg" href="assets/nextgenius-logo.jpg"><link rel="apple-touch-icon" href="assets/nextgenius-logo.jpg"><link rel="stylesheet" href="network-v10.css"><script defer src="topic-counts-v3.js"></script><script defer src="named-groups-v4.js"></script><script defer src="hackathon-v2.js"></script><script defer src="network-v7.js"></script></head>
 <body>
 <header class="site-header"><div class="shell mast"><a href="./" class="brand" aria-label="NextGenius Research Connect"><img class="brand-mark" src="assets/nextgenius-logo.jpg" alt="" width="48" height="48"><span>NextGenius<br><strong>Research Connect</strong></span></a><nav aria-label="Main navigation"><a href="#hackathon">Hackathon</a><a href="#network">Research network</a><a href="#discussions">Discussions</a><a href="https://luma.com/bafr55ap">Luma event</a></nav></div></header>
 <main class="shell">
@@ -10,6 +10,46 @@
 <section aria-labelledby="getting-started-title"><h2 id="getting-started-title"><a href="https://docs.google.com/document/d/1Ma5XkTZhl1V-ODd9lWmfnzWwuTXPm5WL1Wg8aLG281Y/edit?usp=sharing">How to get started</a></h2><p>Discover key information and prizes for this hackathon. Important first doc to read.</p></section>
 <section aria-labelledby="problem-statement-title"><h2 id="problem-statement-title"><a href="https://docs.google.com/document/d/1N2V4gQd50XWyia6YjwY0sKgUXhtpPEb7FSlNWXlfr0k/edit?usp=sharing">Problem Statement</a></h2><p>The four challenge briefs can be featured within existing Hackathon Arena programming.</p></section>
 </div>
+<section class="challenge-briefs" id="challenge-briefs" aria-labelledby="challenge-title">
+<h2 id="challenge-title">Physical AI Commercialisation Challenge</h2>
+<p>Use the <a href="https://campus.nextgenius.com.au">NextGenius Virtual AI Campus</a> to pitch ideas, find teammates, coordinate at shared tables, get feedback in the Mentoring Centre and present demos.</p>
+<details id="challenge-track-1"><summary>Track 1 · AI Agents and Multi-Agent Systems</summary><div class="brief-body">
+<h3>Problem statement</h3><p>Complex workflows involve research, decisions, quality checks and handoffs. When one agent handles everything, mistakes can carry through to the final output. Specialised agents can help when their roles are clear and the system can resolve disagreements, recover from failures and involve a person when needed.</p>
+<h3>Challenge and example</h3><p>Build a system where at least two specialised AI agents collaborate on one workflow with a measurable outcome. For example, a research agent finds evidence for customer segments, a strategy agent ranks them and a reviewer challenges weak claims before a founder approves the shortlist. Operations, customer support and research workflows are also eligible.</p>
+<h3>Minimum requirements and deliverables</h3><p>Show distinct agent roles, one visible handoff and one case where review or disagreement changes the result. Run the same test cases with a single-agent baseline and report the difference in quality, time or cost. Submit a runnable workflow, a diagram of roles and handoffs, and a short comparison of results.</p>
+<h3>Implementation and test plan</h3><ol>
+<li>Use a founder, operations lead or support manager as the workflow owner. Specify the input, the decision the system supports and the output that person can use.</li>
+<li>Give each agent a clear responsibility and shared output format. Log inputs, handoffs, disagreements and final decisions. Show a case with missing evidence and a case where a reviewer corrects or rejects an output.</li>
+<li>Use the same cases and success criteria for both systems. Report completed cases and unsupported claims, plus time or cost if measured. Explain any difference in model or tool access.</li>
+</ol></div></details>
+<details id="challenge-track-2"><summary>Track 2 · Multimodal AI for Field Operations</summary><div class="brief-body">
+<h3>Problem statement</h3><p>After an inspection or site visit, evidence may sit across photos, voice notes, forms and manuals. A supervisor has to reconstruct what happened and decide what to follow up on. Missing or contradictory evidence can turn that handoff into another site visit.</p>
+<h3>Challenge and example</h3><p>Combine at least two input formats to support one decision by a field worker or supervisor. For example, accept equipment photos, a spoken observation and a checklist, then draft a work order that links each finding to evidence and flags what needs verification.</p>
+<h3>Minimum requirements and deliverables</h3><p>Test a normal case, a missing-input case and a conflicting-evidence case. Compare against a single-input or manual baseline using a measure such as missed findings, correction rate or review time. Submit a working prototype, a small synthetic or approved test set, and sample outputs linked to evidence.</p>
+<h3>Implementation and test plan</h3><ol>
+<li>Choose one decision such as whether a maintenance ticket needs follow-up. Define the input formats and the fields the resulting record must include.</li>
+<li>Use synthetic or approved photos, audio or documents. Link each key finding to an image region, transcript excerpt or document section. Mark missing or conflicting facts for review.</li>
+<li>Use the same scenarios for the multimodal and baseline runs. Report missed findings or corrections alongside the number of cases tested. Show a case where an additional input changes the result.</li>
+</ol></div></details>
+<details id="challenge-track-3"><summary>Track 3 · AI Safety, Alignment and Governance</summary><div class="brief-body">
+<h3>Problem statement</h3><p>A team preparing to deploy an AI assistant needs evidence that it follows policy, recognises uncertainty and hands decisions to an employee when required. A successful demo alone gives the team little evidence about how the assistant handles exceptions.</p>
+<h3>Challenge and example</h3><p>Build an evaluation and oversight tool that helps an organisation decide whether a bounded workflow is ready for supervised rollout. For example, test a fictional procurement assistant against an approval policy using ambiguous requests, incomplete supporting documents and actions outside its authority.</p>
+<h3>Minimum requirements and deliverables</h3><p>Define three expected behaviours and build repeatable synthetic test cases. Show a pass, a policy failure and a case routed for human review. Compare decisions against human-labelled answers and report missed failures and unnecessary escalations. Submit a runnable evaluation, expected outcomes and a release recommendation describing where human oversight is needed.</p>
+<h3>Implementation and test plan</h3><ol>
+<li>Choose a bounded workflow and write a short policy that someone could use to label expected behaviour. Define when the assistant may proceed, when it should decline and when it should escalate.</li>
+<li>Use synthetic test cases that cover routine requests, incomplete evidence and requests outside the assistant’s authority. Record expected versus actual decisions, the policy reason and the reviewer’s next step.</li>
+<li>Report missed failures and unnecessary escalations separately, with counts and denominators. Explain what the evaluation covers and name a failure that would prevent supervised rollout.</li>
+</ol></div></details>
+<details id="challenge-track-4"><summary>Track 4 · Physical AI Launch and Storytelling with Generative Video</summary><div class="brief-body">
+<h3>Problem statement</h3><p>A buyer may see a robot move without understanding the job it does or whether it fits their site. A launch film needs to show the workflow, explain the benefit and distinguish what the product has demonstrated from what the team has visualised.</p>
+<h3>Challenge and example</h3><p>Create a 60–90 second launch film for a real or supplied Physical AI product and one buyer audience. Use AI-generated video, or animate AI-generated visual assets into a sequence. For example, tell the story of a warehouse supervisor spotting a damaged pallet, then show how an inspection robot flags the issue for human review.</p>
+<h3>Minimum requirements and deliverables</h3><p>Submit the finished film, a storyboard or shot list, and a short production breakdown identifying the tools used and which shots were generated or composited. Include a claims-to-evidence list. Label simulated or illustrative footage on screen, include a practical limitation and give the viewer a clear next step.</p>
+<h3>Implementation and test plan</h3><ol>
+<li>Storyboard the buyer’s problem, the product in use and the outcome. Use a consistent product design across shots so viewers can follow what the machine does.</li>
+<li>Show at least one generated sequence that explains a physical workflow or makes a buyer benefit visible. Pair product performance claims with approved footage or test evidence. Use captions or readable on-screen text for essential information.</li>
+<li>Screen the film for a representative viewer or run a structured review. Ask what task the product performs, which scenes are illustrative, and what they would do next. Record one change you made or would make based on the review.</li>
+</ol></div></details>
+</section>
 <p class="note">GitHub is used to publish signups and posts. Signups appear on the public board. Use your GitHub profile for contact and leave out private details.</p>
 <form id="hackathon-signup" class="signup-form" hidden><h3>Sign up for the hackathon</h3><div class="compose-fields">
 <div><label for="signup-name">Display name</label><input id="signup-name" maxlength="55" placeholder="Name or GitHub handle" required></div>
