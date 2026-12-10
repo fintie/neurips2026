@@ -29,7 +29,6 @@ function hackathonState(rawIssues) {
   const teams = new Map();
   const applications = new Map();
   const signups = new Set();
-  const registered = issue => signups.has(participant(issue));
   const byOrder = rawIssues.filter(issue => !issue.pull_request && participant(issue))
     .sort((a,b) => a.number-b.number);
   for (const issue of byOrder) {
@@ -41,7 +40,7 @@ function hackathonState(rawIssues) {
     const actor = participant(issue);
     const fields = workflowFields(issue.body);
     if (kind === 'Team') {
-      if (!reference && registered(issue) && textValue(issue.body)) {
+      if (!reference && textValue(issue.body)) {
         teams.set(issue.number,{issue,title,applications:new Map(),progress:[],submissions:[]});
       }
       continue;
@@ -58,7 +57,7 @@ function hackathonState(rawIssues) {
     const team = teams.get(ref);
     if (!team) continue;
     const captain = actor === participant(team.issue);
-    if (kind === 'Join' && registered(issue) && !captain && !team.applications.has(actor) && textValue(issue.body)) {
+    if (kind === 'Join' && !captain && !team.applications.has(actor) && textValue(issue.body)) {
       const application = {issue,team,status:'Pending'};
       applications.set(issue.number, application);
       team.applications.set(actor, application);
@@ -74,9 +73,9 @@ function hackathonState(rawIssues) {
 }
 
 const workflowForms = {
-  Team:{heading:'Create a team',instructions:'Register first. The GitHub account that creates the team is its captain.',fields:[
+  Team:{heading:'Create a team',instructions:'The GitHub account that creates the team is its captain. Submit the prefilled issue on GitHub to publish your team.',fields:[
     {label:'Team name',key:'title',max:90},{label:'Project idea',key:'Idea',max:380},{label:'Roles you need',key:'Looking for',max:180}]},
-  Join:{heading:'Request to join',instructions:'Register first and use the same GitHub account for this request.',fields:[
+  Join:{heading:'Request to join',instructions:'Submit the prefilled issue on GitHub to send your request. It will show as pending until the captain responds.',fields:[
     {label:'Skills and how you’d contribute',key:'Contribution',max:300}]},
   Progress:{heading:'Post a progress update',instructions:'The captain and confirmed team members can post updates.',fields:[
     {label:'Milestone',key:'title',max:90},{label:'What you completed',key:'Progress',max:420},{label:'Next steps or blockers',key:'Next steps',max:240,optional:true}]},
@@ -159,23 +158,41 @@ function openWorkflowForm(kind, team) {
   dialog.showModal();
 }
 
+function teamStatuses(teams) {
+  const statuses = new Map();
+  function add(id, status) {
+    if (!statuses.has(id)) statuses.set(id,[]);
+    statuses.get(id).push(status);
+  }
+  for (const team of teams) {
+    add(participant(team.issue), `${team.title} · Captain`);
+    for (const application of team.applications.values()) {
+      add(participant(application.issue), `${team.title} · ${application.status}`);
+    }
+  }
+  return statuses;
+}
+
 function renderWorkflow(rawIssues) {
   const {teams,registrations} = hackathonState(rawIssues);
   document.getElementById('deadline-status').hidden = submissionsOpen();
   const container = document.getElementById('workflow-teams');
   const status = document.getElementById('workflow-status');
-  status.textContent = `${registrations} registered · ${teams.length} ${teams.length===1?'team':'teams'} · ${teams.filter(team=>team.submissions.length).length} with a final submission`;
+  status.textContent = `${registrations} registered · ${teams.length} ${teams.length===1?'team':'teams'} · ${teams.filter(team=>team.submissions.length).length} with a final submission · ${teams.reduce((total,team)=>total+[...team.applications.values()].filter(request=>request.status==='Pending').length,0)} pending join requests`;
   container.replaceChildren();
   if (!teams.length) {
-    workflowText('p','No teams yet. Register and create a team to get started.',container);
-    return;
+    workflowText('p','No teams yet. Create a team to get started.',container);
+    return new Map();
   }
   for (const team of teams) {
     const details = workflowText('details','',container);
     details.className = 'team-entry';
+    details.open = teams.length === 1;
     const members = [...team.applications.values()].filter(request => request.status === 'Accepted');
     const summary = workflowText('summary',`${team.title} · ${members.length+1} ${members.length?'members':'member'}`,details);
     if (team.submissions.length) workflowText('span',' · Final submitted',summary);
+    const pending = [...team.applications.values()].filter(request=>request.status==='Pending').length;
+    if (pending) workflowText('span',` · ${pending} pending`,summary);
     const panel = workflowText('div','',details);
     panel.className = 'team-detail';
     workflowText('p',`Captain: @${team.issue.user.login}`,panel);
@@ -215,6 +232,7 @@ function renderWorkflow(rawIssues) {
       if (entry.demo) workflowLink('Demo',entry.demo,row);
     }
   }
+  return teamStatuses(teams);
 }
 
 document.getElementById('create-team').onclick = () => openWorkflowForm('Team');

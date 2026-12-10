@@ -115,6 +115,7 @@ const boardStatus = byId('board-status');
 const filter = byId('thread-kind');
 const composer = byId('composer');
 let issues = [];
+let currentTeamStatuses = new Map();
 let loaded = false;
 let request;
 
@@ -147,6 +148,10 @@ function renderThreads() {
     const meta = element('span',`${categories[thread.kind]} · ${thread.user.login} · ${dateLabel(thread.created_at)}`,heading);
     meta.className = 'thread-meta';
     element('strong', thread.displayTitle, heading).className = 'thread-title';
+    if (thread.kind === 'Signup') {
+      const statuses = currentTeamStatuses.get(thread.user.id) || [];
+      element('span',statuses.length ? statuses.join(' · ') : 'No team application on file',heading).className = 'thread-title';
+    }
     element('span', `${thread.comments} comment${thread.comments === 1 ? '' : 's'}`, heading).className = 'thread-count';
     const body = element('div','',entry);
     body.className = 'thread-body';
@@ -189,7 +194,7 @@ async function loadThreads() {
       if (batch.length < 100) break;
     }
     if (controller.signal.aborted) return;
-    renderWorkflow(response);
+    currentTeamStatuses = renderWorkflow(response);
     issues = response.filter(issue=>issue.state==='open').sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).flatMap(issue => {
       const match = issue.title.match(threadTitle);
       return match && !issue.pull_request && issue.user
@@ -271,4 +276,7 @@ composer.onsubmit = event => {
   }
   publishDraft(byId('post-kind').value,title,body);
 };
+window.addEventListener('pageshow', event => {
+  if (event.persisted) loadThreads();
+});
 loadThreads();
