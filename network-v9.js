@@ -226,14 +226,7 @@ function publishDraft(kind, title, body) {
 }
 const signup = byId('hackathon-signup');
 for (const button of document.querySelectorAll('[data-compose]')) {
-  button.onclick = () => {
-    if (button.dataset.compose === 'Signup') {
-      signup.hidden = false;
-      byId('signup-name').focus();
-    } else {
-      openComposer(button.dataset.compose);
-    }
-  };
+  button.onclick = () => openComposer(button.dataset.compose);
 }
 for (const button of document.querySelectorAll('[data-browse]')) {
   button.onclick = () => {
@@ -244,8 +237,9 @@ for (const button of document.querySelectorAll('[data-browse]')) {
   };
 }
 byId('cancel-signup').onclick = () => {
-  signup.hidden = true;
-  document.querySelector('[data-compose="Signup"]').focus();
+  const section = byId('signup-later');
+  section.open = false;
+  section.querySelector('summary').focus();
 };
 signup.onsubmit = event => {
   event.preventDefault();

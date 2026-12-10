@@ -28,11 +28,11 @@ function workflowFields(body) {
 function hackathonState(rawIssues) {
   const teams = new Map();
   const applications = new Map();
-  const signups = new Set();
+  const signups = new Map();
   const byOrder = rawIssues.filter(issue => !issue.pull_request && participant(issue))
     .sort((a,b) => a.number-b.number);
   for (const issue of byOrder) {
-    if (signupRecord.test(issue.title)) { signups.add(participant(issue)); continue; }
+    if (signupRecord.test(issue.title)) { signups.set(participant(issue),issue.user.login); continue; }
     const match = issue.title.match(workflowRecord);
     if (!match) continue;
     const [,kind,reference,title] = match;
@@ -42,6 +42,7 @@ function hackathonState(rawIssues) {
     if (kind === 'Team') {
       if (!reference && textValue(issue.body)) {
         teams.set(issue.number,{issue,title,applications:new Map(),progress:[],submissions:[]});
+        signups.set(actor,issue.user.login);
       }
       continue;
     }
@@ -61,6 +62,7 @@ function hackathonState(rawIssues) {
       const application = {issue,team,status:'Pending'};
       applications.set(issue.number, application);
       team.applications.set(actor, application);
+      signups.set(actor,issue.user.login);
     } else if (kind === 'Progress' && (captain || team.applications.get(actor)?.status === 'Accepted') && textValue(issue.body)) {
       team.progress.push({issue,title});
     } else if (kind === 'Final' && captain && Date.parse(issue.created_at) < submissionDeadline && fields.get('Summary')) {
@@ -69,7 +71,7 @@ function hackathonState(rawIssues) {
       if (repository || demo) team.submissions.push({issue,title,summary:fields.get('Summary'),repository,demo});
     }
   }
-  return {teams:[...teams.values()].reverse(),registrations:signups.size};
+  return {teams:[...teams.values()].reverse(),registrations:signups.size, participants:signups};
 }
 
 const workflowForms = {
@@ -174,7 +176,14 @@ function teamStatuses(teams) {
 }
 
 function renderWorkflow(rawIssues) {
-  const {teams,registrations} = hackathonState(rawIssues);
+  const {teams,registrations,participants} = hackathonState(rawIssues);
+  const statuses = teamStatuses(teams);
+  const roster = document.getElementById('workflow-participants');
+  roster.replaceChildren();
+  if (!participants.size) workflowText('li','No registrations yet.',roster);
+  for (const [id,login] of [...participants].sort((a,b)=>a[1].localeCompare(b[1]))) {
+    workflowText('li',`@${login} · ${statuses.get(id)?.join(' · ') || 'No team application yet'}`,roster);
+  }
   document.getElementById('deadline-status').hidden = submissionsOpen();
   const container = document.getElementById('workflow-teams');
   const status = document.getElementById('workflow-status');
@@ -182,7 +191,7 @@ function renderWorkflow(rawIssues) {
   container.replaceChildren();
   if (!teams.length) {
     workflowText('p','No teams yet. Create a team to get started.',container);
-    return new Map();
+    return statuses;
   }
   for (const team of teams) {
     const details = workflowText('details','',container);
@@ -232,7 +241,7 @@ function renderWorkflow(rawIssues) {
       if (entry.demo) workflowLink('Demo',entry.demo,row);
     }
   }
-  return teamStatuses(teams);
+  return statuses;
 }
 
 document.getElementById('create-team').onclick = () => openWorkflowForm('Team');
