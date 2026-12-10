@@ -78,7 +78,10 @@ function hackathonState(rawIssues) {
 const workflowForms = {
   Team:{heading:'Create a team',instructions:'The GitHub account that creates the team is its captain. Submit the prefilled issue on GitHub to publish your team.',fields:[
     {label:'Team name',key:'title',max:90},{label:'Project idea',key:'Idea',max:380},
-    {label:'Team type',key:'Team type',options:['Open','Closed']},
+    {label:'Are you looking for teammates?',key:'Team type',options:[
+      {value:'Open',label:'Yes, we’re looking for teammates'},
+      {value:'Closed',label:'No, our team is set'},
+    ]},
     {label:'Roles you need',key:'Looking for',max:180,optional:true}]},
   Join:{heading:'Request to join',instructions:'Publish one GitHub issue per team using your own account. The draft tags the captain. Use the status link in your issue to check for a decision.',fields:[
     {label:'Skills and how you’d contribute',key:'Contribution',max:300}]},
@@ -137,7 +140,7 @@ function openWorkflowForm(kind, team) {
     input.id = id;
     input.required = !field.optional;
     if (field.options) {
-      for (const option of field.options) workflowText('option',option,input).value = option;
+      for (const option of field.options) workflowText('option',option.label,input).value = option.value;
     } else {
       input.type = field.type || 'text';
       input.maxLength = field.max;
@@ -197,7 +200,7 @@ function joinReceiptMessage(rawIssues, teams, receipt) {
   const teamId = Number(record.title.match(workflowRecord)[2]);
   const team = teams.find(item=>item.issue.number === teamId);
   if (!team) return `Request #${record.number} was published, but the team is unavailable.`;
-  if (team.closed) return `${team.title} is closed to join requests. Request #${record.number} was not counted.`;
+  if (team.closed) return `${team.title} already has its team. Your request did not go through.`;
   if (participant(record) === participant(team.issue)) {
     return `You are already the captain of ${team.title}. No join request is needed.`;
   }
@@ -244,7 +247,7 @@ function renderWorkflow(rawIssues) {
     details.open = teams.length === 1;
     const members = [...team.applications.values()].filter(request => request.status === 'Accepted');
     const summary = workflowText('summary',`${team.title} · ${members.length+1} ${members.length?'members':'member'}`,details);
-    if (team.closed) workflowText('span',' · Closed',summary);
+    workflowText('span',team.closed ? ' · Team is set' : ' · Looking for teammates',summary);
     if (team.submissions.length) workflowText('span',' · Final submitted',summary);
     const pending = [...team.applications.values()].filter(request=>request.status==='Pending').length;
     if (pending) workflowText('span',` · ${pending} pending`,summary);
@@ -255,9 +258,7 @@ function renderWorkflow(rawIssues) {
     workflowText('p',`Roster: ${[team.issue.user.login,...members.map(request=>request.issue.user.login)].map(name=>'@'+name).join(', ')}`,panel);
     const actions = workflowText('div','',panel);
     actions.className='actions';
-    if (team.closed) {
-      workflowText('span','Closed to join requests',actions);
-    } else {
+    if (!team.closed) {
       workflowButton('Request to join',()=>openWorkflowForm('Join',team),actions);
     }
     workflowButton('Post progress',()=>openWorkflowForm('Progress',team),actions);
