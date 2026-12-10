@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Explore the NeurIPS Meetup research network, introduce yourself, and find collaborators."><title>Research Connect · NeurIPS Meetup</title><meta name="theme-color" content="#256dbc"><link rel="icon" type="image/jpeg" href="assets/nextgenius-logo.jpg"><link rel="apple-touch-icon" href="assets/nextgenius-logo.jpg"><link rel="stylesheet" href="network-v10.css"><script defer src="topic-counts-v3.js"></script><script defer src="named-groups-v4.js"></script><script defer src="hackathon-v2.js"></script><script defer src="network-v7.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Explore the NeurIPS Meetup research network, introduce yourself, and find collaborators."><title>Research Connect · NeurIPS Meetup</title><meta name="theme-color" content="#256dbc"><link rel="icon" type="image/jpeg" href="assets/nextgenius-logo.jpg"><link rel="apple-touch-icon" href="assets/nextgenius-logo.jpg"><link rel="stylesheet" href="network-v11.css"><script defer src="topic-counts-v3.js"></script><script defer src="named-groups-v4.js"></script><script defer src="hackathon-v2.js"></script><script defer src="network-v7.js"></script></head>
 <body>
 <header class="site-header"><div class="shell mast"><a href="./" class="brand" aria-label="NextGenius Research Connect"><img class="brand-mark" src="assets/nextgenius-logo.jpg" alt="" width="48" height="48"><span>NextGenius<br><strong>Research Connect</strong></span></a><nav aria-label="Main navigation"><a href="#hackathon">Hackathon</a><a href="#network">Research network</a><a href="#discussions">Discussions</a><a href="https://luma.com/bafr55ap">Luma event</a></nav></div></header>
 <main class="shell">
@@ -11,8 +11,7 @@
 <section aria-labelledby="problem-statement-title"><h2 id="problem-statement-title"><a href="https://docs.google.com/document/d/1N2V4gQd50XWyia6YjwY0sKgUXhtpPEb7FSlNWXlfr0k/edit?usp=sharing">Problem Statement</a></h2><p>The four challenge briefs can be featured within existing Hackathon Arena programming.</p></section>
 </div>
 <section class="challenge-briefs" id="challenge-briefs" aria-labelledby="challenge-title">
-<h2 id="challenge-title">Physical AI Commercialisation Challenge</h2>
-<p>Use the <a href="https://campus.nextgenius.com.au">NextGenius Virtual AI Campus</a> to pitch ideas, find teammates, coordinate at shared tables, get feedback in the Mentoring Centre and present demos.</p>
+<h2 id="challenge-title">NeurIPS Sydney Challenge</h2>
 <details id="challenge-track-1"><summary>Track 1 · AI Agents and Multi-Agent Systems</summary><div class="brief-body">
 <h3>Problem statement</h3><p>Complex workflows involve research, decisions, quality checks and handoffs. When one agent handles everything, mistakes can carry through to the final output. Specialised agents can help when their roles are clear and the system can resolve disagreements, recover from failures and involve a person when needed.</p>
 <h3>Challenge and example</h3><p>Build a system where at least two specialised AI agents collaborate on one workflow with a measurable outcome. For example, a research agent finds evidence for customer segments, a strategy agent ranks them and a reviewer challenges weak claims before a founder approves the shortlist. Operations, customer support and research workflows are also eligible.</p>
@@ -58,9 +57,12 @@
 <div><label for="signup-availability">Availability and time zone</label><input id="signup-availability" maxlength="120" placeholder="e.g. evenings, Sydney time" required></div></div>
 <label for="signup-goal">What would you like to build?</label><textarea id="signup-goal" rows="2" maxlength="450" placeholder="An idea or research direction (optional)"></textarea>
 <div class="actions"><button class="primary" type="submit">Continue to publish signup on GitHub</button><button class="outline" type="button" id="cancel-signup">Cancel</button></div></form>
+<div class="hackathon-facts">
+<section aria-labelledby="key-dates-title"><h3 id="key-dates-title">Key Dates</h3><p><strong>Submit by <time id="submission-deadline" datetime="2026-12-16T00:00:00+11:00">00:00 AEDT, Wednesday 16 December 2026</time></strong> (Sydney time, at the end of Tuesday 15 December). The GitHub submission must be published before this time.</p></section>
+<section aria-labelledby="prizes-title"><h3 id="prizes-title">Prizes</h3><p>See prize details in the <a href="https://docs.google.com/document/d/1Ma5XkTZhl1V-ODd9lWmfnzWwuTXPm5WL1Wg8aLG281Y/edit?usp=sharing">How to get started guide</a>.</p></section>
+</div>
 <section class="workflow" aria-labelledby="workflow-title">
 <div class="section-head"><div><h3 id="workflow-title">Teams &amp; submissions</h3><p>Register first. Then create a team or request to join one. Captains confirm requests and submit the final project.</p></div><div class="actions"><button class="primary" id="create-team" type="button">Create a team</button><button class="outline" id="refresh-workflow" type="button">Refresh teams</button></div></div>
-<p><strong>Submit by <time id="submission-deadline" datetime="2026-12-16T00:00:00+11:00">00:00 AEDT, Wednesday 16 December 2026</time></strong> (Sydney time, at the end of Tuesday 15 December). The GitHub submission must be published before this time.</p>
 <p id="deadline-status" class="note" hidden>Final submissions are closed.</p>
 <p id="workflow-status" class="note" role="status">Loading the team board…</p>
 <div id="workflow-teams"></div>
@@ -69,6 +71,10 @@
 <div class="hackathon-actions"><article><h3>Find teammates</h3><p>Browse team needs or tell others what roles you’re looking for.</p><div class="actions"><button class="outline" type="button" data-browse="Hackathon">Browse teams</button><button class="outline" type="button" data-compose="Hackathon">Recruit teammates</button></div></article>
 <article><h3>Share a project</h3><p>Post your idea, what’s working, and where you need feedback.</p><div class="actions"><button class="outline" type="button" data-browse="Project">Browse projects</button><button class="outline" type="button" data-compose="Project">Post a project</button></div></article>
 <article><h3>Get help</h3><p>Ask a question about tools, data, or getting started.</p><div class="actions"><button class="outline" type="button" data-browse="Help">Browse Q&amp;A</button><button class="outline" type="button" data-compose="Help">Ask a question</button></div></article></div>
+<section class="hackathon-campus" id="virtual-campus" aria-labelledby="virtual-campus-title">
+<h3 id="virtual-campus-title">Join our Virtual AI Campus</h3>
+<p>Use the <a href="https://campus.nextgenius.com.au">NextGenius Virtual AI Campus</a> to pitch ideas, find teammates, coordinate at shared tables, get feedback in the Mentoring Centre and present demos.</p>
+</section>
 <button type="button" class="outline signup-browse" data-browse="Signup">Browse participant signups</button>
 </section>
 <section id="network" class="panel network" aria-labelledby="network-title"><div class="network-top"><p class="eyebrow">NEXTGENIUS · NEURIPS 2026 MEETUP</p><h2 id="network-title">People &amp; topics</h2><p>Choose a named research group to see its members.</p></div>
