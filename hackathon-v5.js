@@ -128,7 +128,9 @@ function openWorkflowForm(kind, team) {
   const fields = document.getElementById('workflow-fields');
   const feedback = document.getElementById('workflow-feedback');
   document.getElementById('workflow-heading').textContent=definition.heading;
-  document.getElementById('workflow-instructions').textContent = definition.instructions;
+  document.getElementById('workflow-instructions').textContent = kind === 'Final'
+    ? `Only @${team.issue.user.login}, who created this team, can submit its final project. ${definition.instructions}`
+    : definition.instructions;
   fields.replaceChildren();
   feedback.textContent = '';
   const inputs = new Map();
@@ -262,10 +264,12 @@ function renderWorkflow(rawIssues) {
       workflowButton('Request to join',()=>openWorkflowForm('Join',team),actions);
     }
     workflowButton('Post progress',()=>openWorkflowForm('Progress',team),actions);
-    if (submissionsOpen()) {
-      workflowButton('Submit final project',()=>openWorkflowForm('Final',team),actions,'primary');
-    } else {
-      workflowText('span','Final submissions closed',actions);
+    if (!team.submissions.length) {
+      if (submissionsOpen()) {
+        workflowButton('Submit final project',()=>openWorkflowForm('Final',team),actions,'primary');
+      } else {
+        workflowText('span','Final submissions closed',actions);
+      }
     }
     workflowLink('Team thread',issueLink(team.issue.number),actions);
     if (team.applications.size) workflowText('h4','Join requests',panel);
