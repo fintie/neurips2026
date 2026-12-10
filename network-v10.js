@@ -120,7 +120,7 @@ let loaded = false;
 let request;
 
 async function githubJson(url, signal) {
-  const response = await fetch(url,{headers:{Accept:'application/vnd.github+json'},signal});
+  const response = await fetch(url,{headers:{Accept:'application/vnd.github+json'},cache:'no-store',signal});
   if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
   return response.json();
 }

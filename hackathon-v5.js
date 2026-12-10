@@ -77,7 +77,7 @@ function hackathonState(rawIssues) {
 const workflowForms = {
   Team:{heading:'Create a team',instructions:'The GitHub account that creates the team is its captain. Submit the prefilled issue on GitHub to publish your team.',fields:[
     {label:'Team name',key:'title',max:90},{label:'Project idea',key:'Idea',max:380},{label:'Roles you need',key:'Looking for',max:180}]},
-  Join:{heading:'Request to join',instructions:'Submit the prefilled issue on GitHub to send your request. It will show as pending until the captain responds.',fields:[
+  Join:{heading:'Request to join',instructions:'Use a GitHub account other than the team captain’s. Submit the prefilled issue on GitHub, then follow the link in the issue to check your request.',fields:[
     {label:'Skills and how you’d contribute',key:'Contribution',max:300}]},
   Progress:{heading:'Post a progress update',instructions:'The captain and confirmed team members can post updates.',fields:[
     {label:'Milestone',key:'title',max:90},{label:'What you completed',key:'Progress',max:420},{label:'Next steps or blockers',key:'Next steps',max:240,optional:true}]},
@@ -153,8 +153,16 @@ function openWorkflowForm(kind, team) {
       return;
     }
     const title = inputs.get('title')?.value.trim() || `Join ${team.title}`;
-    const body = values.filter(([field,value]) => field.key !== 'title' && value)
+    let body = values.filter(([field,value]) => field.key !== 'title' && value)
       .map(([field,value]) => `${field.key}: ${value}`).join('\n\n');
+    if (kind === 'Join') {
+      const receipt = crypto.randomUUID();
+      try { sessionStorage.setItem('hackathon-join-receipt',receipt); } catch {}
+      const back = new URL('https://neurips.nextgenius.com.au/');
+      back.searchParams.set('join',receipt);
+      back.hash = 'join-hackathon';
+      body += `\n\nRequest receipt: ${receipt}\n\n[Check join request status](${back.href})`;
+    }
     location.assign(recordDraft(kind,title,team?.issue.number,body));
   };
   dialog.showModal();
@@ -175,9 +183,38 @@ function teamStatuses(teams) {
   return statuses;
 }
 
+function joinReceiptMessage(rawIssues, teams, receipt) {
+  const record = rawIssues.find(issue => !issue.pull_request &&
+    issue.title.match(workflowRecord)?.[1] === 'Join' && workflowFields(issue.body).get('Request receipt') === receipt);
+  if (!record) return 'Join request not found yet. Submit the issue on GitHub, then select Refresh teams.';
+  const teamId = Number(record.title.match(workflowRecord)[2]);
+  const team = teams.find(item=>item.issue.number === teamId);
+  if (!team) return `Request #${record.number} was published, but the team is unavailable.`;
+  if (participant(record) === participant(team.issue)) {
+    return `You are already the captain of ${team.title}. No join request is needed.`;
+  }
+  const request = team.applications.get(participant(record));
+  if (!request) return `Request #${record.number} was published without a valid application. Check the contribution field and try again.`;
+  const reference = record.number === request.issue.number
+    ? `Request #${request.issue.number}`
+    : `Existing request #${request.issue.number}`;
+  return `${reference} for ${team.title} · ${request.status}`;
+}
+
+function showJoinReceipt(rawIssues, teams) {
+  const feedback = document.getElementById('join-receipt');
+  let receipt = new URL(location.href).searchParams.get('join');
+  if (!receipt) {
+    try { receipt = sessionStorage.getItem('hackathon-join-receipt'); } catch {}
+  }
+  feedback.hidden = !receipt;
+  if (receipt) feedback.textContent = joinReceiptMessage(rawIssues, teams, receipt);
+}
+
 function renderWorkflow(rawIssues) {
   const {teams,registrations,participants} = hackathonState(rawIssues);
   const statuses = teamStatuses(teams);
+  showJoinReceipt(rawIssues,teams);
   const roster = document.getElementById('workflow-participants');
   roster.replaceChildren();
   if (!participants.size) workflowText('li','No registrations yet.',roster);
