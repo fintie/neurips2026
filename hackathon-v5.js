@@ -66,10 +66,19 @@ function hackathonState(rawIssues) {
       signups.set(actor,issue.user.login);
     } else if (kind === 'Progress' && (captain || team.applications.get(actor)?.status === 'Accepted') && textValue(issue.body)) {
       team.progress.push({issue,title});
-    } else if (kind === 'Final' && captain && Date.parse(issue.created_at) < submissionDeadline && fields.get('Summary')) {
+    } else if (kind === 'Final') {
       const repository = httpsLink(fields.get('Repository'));
       const demo = httpsLink(fields.get('Demo'));
-      if (repository || demo) team.submissions.push({issue,title,summary:fields.get('Summary'),repository,demo});
+      const summary = fields.get('Summary');
+      if (!captain) {
+        team.submissionProblem = {issue,reason:`Use @${team.issue.user.login}, the account that created this team, to submit its final project.`};
+      } else if (!(Date.parse(issue.created_at) < submissionDeadline)) {
+        team.submissionProblem = {issue,reason:'This issue was published after the submission deadline.'};
+      } else if (!summary || !(repository || demo)) {
+        team.submissionProblem = {issue,reason:'Edit the issue to include a project summary and an HTTPS link to your code or demo.'};
+      } else {
+        team.submissions.push({issue,title,summary,repository,demo});
+      }
     }
   }
   return {teams:[...teams.values()].reverse(),registrations:signups.size, participants:signups};
@@ -272,6 +281,13 @@ function renderWorkflow(rawIssues) {
       }
     }
     workflowLink('Team thread',issueLink(team.issue.number),actions);
+    if (!team.submissions.length && team.submissionProblem) {
+      const {issue,reason} = team.submissionProblem;
+      const message = workflowText('p','',panel);
+      message.className = 'note';
+      workflowLink(`Submission #${issue.number}`,issueLink(issue.number),message);
+      message.append(` needs attention. ${reason}`);
+    }
     if (team.applications.size) workflowText('h4','Join requests',panel);
     for (const request of team.applications.values()) {
       const row = workflowText('div','',panel);
