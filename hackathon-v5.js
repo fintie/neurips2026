@@ -173,7 +173,13 @@ function openWorkflowForm(kind, team) {
       feedback.textContent = 'Enter at least one valid HTTPS repository or demo link.';
       return;
     }
-    const title = inputs.get('title')?.value.trim() || `Join ${team.title}`;
+    const name = inputs.get('title')?.value.trim();
+    const title = {
+      Team: name,
+      Join: team && `Request to join ${team.title}`,
+      Progress: team && `${team.title} — Progress update: ${name}`,
+      Final: team && `${team.title} — Final project: ${name}`,
+    }[kind];
     let body = values.filter(([field,value]) => field.key !== 'title' && value)
       .map(([field,value]) => `${field.key}: ${value}`).join('\n\n');
     if (kind === 'Join') {
@@ -304,9 +310,9 @@ function renderWorkflow(rawIssues) {
       if (request.status === 'Pending') {
         const applicant = `@${request.issue.user.login}`;
         const reference = request.issue.number;
-        workflowLink('Accept (captain)',recordDraft('Accept',`${request.issue.user.login} joins ${team.title}`,reference,
+        workflowLink('Accept (captain)',recordDraft('Accept',`${team.title} (#${team.issue.number}) — Accepted ${request.issue.user.login}`,reference,
           `${applicant}, your request #${reference} to join team #${team.issue.number} was accepted.`),row);
-        workflowLink('Decline (captain)',recordDraft('Decline',`${request.issue.user.login} · ${team.title}`,reference,
+        workflowLink('Decline (captain)',recordDraft('Decline',`${team.title} (#${team.issue.number}) — Declined ${request.issue.user.login}`,reference,
           `${applicant}, your request #${reference} to join team #${team.issue.number} was declined.`),row);
       }
     }

@@ -253,7 +253,7 @@ signup.onsubmit = event => {
   const goal = byId('signup-goal').value.trim();
   const body = [`Team status: ${status}`, `Skills or interests: ${skills}`, `Availability: ${availability}`];
   if (goal) body.push(`Project interests: ${goal}`);
-  publishDraft('Signup',name,body.join('\n\n'));
+  publishDraft('Signup',`Hackathon registration for ${name}`,body.join('\n\n'));
 };
 byId('start-post').onclick = () => openComposer('Intro');
 byId('cancel-post').onclick = () => {
