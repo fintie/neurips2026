@@ -236,6 +236,10 @@ for (const button of document.querySelectorAll('[data-browse]')) {
     filter.focus();
   };
 }
+byId('register-now').onclick = () => {
+  byId('signup-later').open = true;
+  byId('signup-name').focus();
+};
 byId('cancel-signup').onclick = () => {
   const section = byId('signup-later');
   section.open = false;
