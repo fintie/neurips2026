@@ -25,6 +25,19 @@ function workflowFields(body) {
   return values;
 }
 
+function teammateHandles(value, captain = '') {
+  const handles = new Set([captain.toLowerCase()]);
+  const teammates = [];
+  for (const entry of (value || '').split(/[\s,]+/)) {
+    const handle = entry.replace(/^@/, '');
+    const key = handle.toLowerCase();
+    if (!/^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(handle) || handles.has(key)) continue;
+    handles.add(key);
+    teammates.push(handle);
+  }
+  return teammates;
+}
+
 function hackathonState(rawIssues) {
   const teams = new Map();
   const applications = new Map();
@@ -44,7 +57,8 @@ function hackathonState(rawIssues) {
         const type = fields.get('Team type') ?? fields.get('Join requests');
         const solo = type === 'Work solo';
         const closed = solo || type === 'Closed';
-        teams.set(issue.number,{issue,title,solo,closed,applications:new Map(),progress:[],submissions:[]});
+        const teammates = type === 'Closed' ? teammateHandles(fields.get('Teammates'), issue.user.login) : [];
+        teams.set(issue.number,{issue,title,solo,closed,teammates,applications:new Map(),progress:[],submissions:[]});
         signups.set(actor,issue.user.login);
       }
       continue;
@@ -94,6 +108,7 @@ const workflowForms = {
       {value:'Closed',label:'I have my own team'},
       {value:'Work solo',label:'Work solo'},
     ]},
+    {label:'Teammates’ GitHub usernames, separated by commas',key:'Teammates',max:400,optional:true},
     {label:'Roles you need',key:'Looking for',max:180,optional:true}]},
   Join:{heading:'Request to join',instructions:'Publish one GitHub issue per team using your own account. The draft tags the captain. Use the status link in your issue to check for a decision.',fields:[
     {label:'Skills and how you’d contribute',key:'Contribution',max:300}]},
@@ -148,9 +163,10 @@ function openWorkflowForm(kind, team) {
   const inputs = new Map();
   for (const field of definition.fields) {
     const id = 'workflow-field-'+inputs.size;
-    const label = workflowText('label',field.label+(field.optional?' (optional)':''),fields);
+    const parent = field.key === 'Teammates' ? workflowText('div','',fields) : fields;
+    const label = workflowText('label',field.label+(field.optional?' (optional)':''),parent);
     label.htmlFor = id;
-    const input = workflowText(field.options ? 'select' : 'input','',fields);
+    const input = workflowText(field.options ? 'select' : 'input','',parent);
     input.id = id;
     input.required = !field.optional;
     if (field.options) {
@@ -161,6 +177,15 @@ function openWorkflowForm(kind, team) {
     }
     inputs.set(field.key,input);
   }
+  if (kind === 'Team') {
+    const type = inputs.get('Team type');
+    const teammates = inputs.get('Teammates');
+    type.onchange = () => {
+      teammates.disabled = type.value !== 'Closed';
+      teammates.parentElement.hidden = teammates.disabled;
+    };
+    type.onchange();
+  }
   form.onsubmit = event => {
     event.preventDefault();
     feedback.textContent = '';
@@ -168,7 +193,8 @@ function openWorkflowForm(kind, team) {
       feedback.textContent = 'The final submission deadline has passed.';
       return;
     }
-    const values = definition.fields.map(field => [field,textValue(inputs.get(field.key).value)]);
+    const values = definition.fields.filter(field => !inputs.get(field.key).disabled)
+      .map(field => [field,textValue(inputs.get(field.key).value)]);
     const missing = values.find(([field,value]) => !field.optional && !value);
     if (missing) { inputs.get(missing[0].key).focus(); return; }
     const links = values.filter(([field,value]) => field.type === 'url' && value);
@@ -183,7 +209,8 @@ function openWorkflowForm(kind, team) {
       Progress: team && `${team.title} — Progress update: ${name}`,
       Final: team && `${team.title} — Final project: ${name}`,
     }[kind];
-    let body = values.filter(([field,value]) => field.key !== 'title' && value)
+    let body = values.map(([field,value]) => [field,field.key === 'Teammates' ? teammateHandles(value).join(', ') : value])
+      .filter(([field,value]) => field.key !== 'title' && value)
       .map(([field,value]) => `${field.key}: ${value}`).join('\n\n');
     if (kind === 'Join') {
       const receipt = crypto.randomUUID();
@@ -273,7 +300,8 @@ function renderWorkflow(rawIssues) {
     const checkingSubmission = location.hash === `#${details.id}`;
     details.open = teams.length === 1 || checkingSubmission;
     const members = [...team.applications.values()].filter(request => request.status === 'Accepted');
-    const summary = workflowText('summary',`${team.title} · ${members.length+1} ${members.length?'members':'member'}`,details);
+    const roster = [team.issue.user.login,...team.teammates,...members.map(request=>request.issue.user.login)];
+    const summary = workflowText('summary',`${team.title} · ${roster.length} ${roster.length === 1 ? 'member' : 'members'}`,details);
     const teamStatus = team.solo ? 'Working solo' : team.closed ? 'Team is set' : 'Looking for teammates';
     workflowText('span',` · ${teamStatus}`,summary);
     if (team.submissions.length) workflowText('span',' · Final submitted',summary);
@@ -283,7 +311,7 @@ function renderWorkflow(rawIssues) {
     panel.className = 'team-detail';
     workflowText('p',`Captain: @${team.issue.user.login}`,panel);
     workflowText('p',team.issue.body || '',panel).className = 'post-text';
-    workflowText('p',`Roster: ${[team.issue.user.login,...members.map(request=>request.issue.user.login)].map(name=>'@'+name).join(', ')}`,panel);
+    workflowText('p',`Roster: ${roster.map(name=>'@'+name).join(', ')}`,panel);
     const actions = workflowText('div','',panel);
     actions.className='actions';
     if (!team.closed) {
