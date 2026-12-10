@@ -41,7 +41,7 @@ function hackathonState(rawIssues) {
     const fields = workflowFields(issue.body);
     if (kind === 'Team') {
       if (!reference && textValue(issue.body)) {
-        const closed = fields.get('Join requests') === 'Closed';
+        const closed = (fields.get('Team type') ?? fields.get('Join requests')) === 'Closed';
         teams.set(issue.number,{issue,title,closed,applications:new Map(),progress:[],submissions:[]});
         signups.set(actor,issue.user.login);
       }
@@ -78,7 +78,7 @@ function hackathonState(rawIssues) {
 const workflowForms = {
   Team:{heading:'Create a team',instructions:'The GitHub account that creates the team is its captain. Submit the prefilled issue on GitHub to publish your team.',fields:[
     {label:'Team name',key:'title',max:90},{label:'Project idea',key:'Idea',max:380},
-    {label:'Join requests',key:'Join requests',options:['Open','Closed']},
+    {label:'Team type',key:'Team type',options:['Open','Closed']},
     {label:'Roles you need',key:'Looking for',max:180,optional:true}]},
   Join:{heading:'Request to join',instructions:'Publish one GitHub issue per team using your own account. The draft tags the captain. Use the status link in your issue to check for a decision.',fields:[
     {label:'Skills and how you’d contribute',key:'Contribution',max:300}]},
