@@ -41,7 +41,8 @@ function hackathonState(rawIssues) {
     const fields = workflowFields(issue.body);
     if (kind === 'Team') {
       if (!reference && textValue(issue.body)) {
-        teams.set(issue.number,{issue,title,applications:new Map(),progress:[],submissions:[]});
+        const closed = fields.get('Join requests') === 'Closed';
+        teams.set(issue.number,{issue,title,closed,applications:new Map(),progress:[],submissions:[]});
         signups.set(actor,issue.user.login);
       }
       continue;
@@ -58,7 +59,7 @@ function hackathonState(rawIssues) {
     const team = teams.get(ref);
     if (!team) continue;
     const captain = actor === participant(team.issue);
-    if (kind === 'Join' && !captain && !team.applications.has(actor) && textValue(issue.body)) {
+    if (kind === 'Join' && !team.closed && !captain && !team.applications.has(actor) && textValue(issue.body)) {
       const application = {issue,team,status:'Pending'};
       applications.set(issue.number, application);
       team.applications.set(actor, application);
@@ -76,8 +77,10 @@ function hackathonState(rawIssues) {
 
 const workflowForms = {
   Team:{heading:'Create a team',instructions:'The GitHub account that creates the team is its captain. Submit the prefilled issue on GitHub to publish your team.',fields:[
-    {label:'Team name',key:'title',max:90},{label:'Project idea',key:'Idea',max:380},{label:'Roles you need',key:'Looking for',max:180}]},
-  Join:{heading:'Request to join',instructions:'Use a GitHub account other than the team captain’s. Submit the prefilled issue on GitHub, then follow the link in the issue to check your request.',fields:[
+    {label:'Team name',key:'title',max:90},{label:'Project idea',key:'Idea',max:380},
+    {label:'Join requests',key:'Join requests',options:['Open','Closed']},
+    {label:'Roles you need',key:'Looking for',max:180,optional:true}]},
+  Join:{heading:'Request to join',instructions:'Publish one GitHub issue per team using your own account. The draft tags the captain. Use the status link in your issue to check for a decision.',fields:[
     {label:'Skills and how you’d contribute',key:'Contribution',max:300}]},
   Progress:{heading:'Post a progress update',instructions:'The captain and confirmed team members can post updates.',fields:[
     {label:'Milestone',key:'title',max:90},{label:'What you completed',key:'Progress',max:420},{label:'Next steps or blockers',key:'Next steps',max:240,optional:true}]},
@@ -130,11 +133,15 @@ function openWorkflowForm(kind, team) {
     const id = 'workflow-field-'+inputs.size;
     const label = workflowText('label',field.label+(field.optional?' (optional)':''),fields);
     label.htmlFor = id;
-    const input = workflowText('input','',fields);
+    const input = workflowText(field.options ? 'select' : 'input','',fields);
     input.id = id;
-    input.type = field.type || 'text';
     input.required = !field.optional;
-    input.maxLength = field.max;
+    if (field.options) {
+      for (const option of field.options) workflowText('option',option,input).value = option;
+    } else {
+      input.type = field.type || 'text';
+      input.maxLength = field.max;
+    }
     inputs.set(field.key,input);
   }
   form.onsubmit = event => {
@@ -161,7 +168,7 @@ function openWorkflowForm(kind, team) {
       const back = new URL('https://neurips.nextgenius.com.au/');
       back.searchParams.set('join',receipt);
       back.hash = 'join-hackathon';
-      body += `\n\nRequest receipt: ${receipt}\n\n[Check join request status](${back.href})`;
+      body = `@${team.issue.user.login}, you have a new join request for team #${team.issue.number}.\n\n${body}\n\nRequest receipt: ${receipt}\n\n[Check join request status](${back.href})`;
     }
     location.assign(recordDraft(kind,title,team?.issue.number,body));
   };
@@ -190,6 +197,7 @@ function joinReceiptMessage(rawIssues, teams, receipt) {
   const teamId = Number(record.title.match(workflowRecord)[2]);
   const team = teams.find(item=>item.issue.number === teamId);
   if (!team) return `Request #${record.number} was published, but the team is unavailable.`;
+  if (team.closed) return `${team.title} is closed to join requests. Request #${record.number} was not counted.`;
   if (participant(record) === participant(team.issue)) {
     return `You are already the captain of ${team.title}. No join request is needed.`;
   }
@@ -236,6 +244,7 @@ function renderWorkflow(rawIssues) {
     details.open = teams.length === 1;
     const members = [...team.applications.values()].filter(request => request.status === 'Accepted');
     const summary = workflowText('summary',`${team.title} · ${members.length+1} ${members.length?'members':'member'}`,details);
+    if (team.closed) workflowText('span',' · Closed',summary);
     if (team.submissions.length) workflowText('span',' · Final submitted',summary);
     const pending = [...team.applications.values()].filter(request=>request.status==='Pending').length;
     if (pending) workflowText('span',` · ${pending} pending`,summary);
@@ -246,7 +255,11 @@ function renderWorkflow(rawIssues) {
     workflowText('p',`Roster: ${[team.issue.user.login,...members.map(request=>request.issue.user.login)].map(name=>'@'+name).join(', ')}`,panel);
     const actions = workflowText('div','',panel);
     actions.className='actions';
-    workflowButton('Request to join',()=>openWorkflowForm('Join',team),actions);
+    if (team.closed) {
+      workflowText('span','Closed to join requests',actions);
+    } else {
+      workflowButton('Request to join',()=>openWorkflowForm('Join',team),actions);
+    }
     workflowButton('Post progress',()=>openWorkflowForm('Progress',team),actions);
     if (submissionsOpen()) {
       workflowButton('Submit final (captain)',()=>openWorkflowForm('Final',team),actions,'primary');
@@ -260,8 +273,12 @@ function renderWorkflow(rawIssues) {
       row.className='workflow-row';
       workflowLink(`@${request.issue.user.login} · ${request.status}`,issueLink(request.issue.number),row);
       if (request.status === 'Pending') {
-        workflowLink('Accept (captain)',recordDraft('Accept','Approve join request',request.issue.number,'Captain approval.'),row);
-        workflowLink('Decline (captain)',recordDraft('Decline','Decline join request',request.issue.number,'Captain decision.'),row);
+        const applicant = `@${request.issue.user.login}`;
+        const reference = request.issue.number;
+        workflowLink('Accept (captain)',recordDraft('Accept',`${request.issue.user.login} joins ${team.title}`,reference,
+          `${applicant}, your request #${reference} to join team #${team.issue.number} was accepted.`),row);
+        workflowLink('Decline (captain)',recordDraft('Decline',`${request.issue.user.login} · ${team.title}`,reference,
+          `${applicant}, your request #${reference} to join team #${team.issue.number} was declined.`),row);
       }
     }
     if (team.progress.length) workflowText('h4','Progress',panel);
