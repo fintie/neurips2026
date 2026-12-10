@@ -87,7 +87,7 @@ const workflowForms = {
     {label:'Skills and how you’d contribute',key:'Contribution',max:300}]},
   Progress:{heading:'Post a progress update',instructions:'The captain and confirmed team members can post updates.',fields:[
     {label:'Milestone',key:'title',max:90},{label:'What you completed',key:'Progress',max:420},{label:'Next steps or blockers',key:'Next steps',max:240,optional:true}]},
-  Final:{heading:'Submit the final project',instructions:'The team captain submits one or more HTTPS links. GitHub records the receipt number and submission time.',fields:[
+  Final:{heading:'Submit the final project',instructions:'Use the GitHub account you used to create the team. Add a link to your code or demo, then publish the prefilled issue on GitHub.',fields:[
     {label:'Project title',key:'title',max:90},{label:'What you built',key:'Summary',max:380},
     {label:'Repository URL',key:'Repository',max:200,type:'url',optional:true},
     {label:'Demo or video URL',key:'Demo',max:200,type:'url',optional:true}]},
@@ -263,7 +263,7 @@ function renderWorkflow(rawIssues) {
     }
     workflowButton('Post progress',()=>openWorkflowForm('Progress',team),actions);
     if (submissionsOpen()) {
-      workflowButton('Submit final (captain)',()=>openWorkflowForm('Final',team),actions,'primary');
+      workflowButton('Submit final project',()=>openWorkflowForm('Final',team),actions,'primary');
     } else {
       workflowText('span','Final submissions closed',actions);
     }
