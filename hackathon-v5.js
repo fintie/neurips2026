@@ -41,8 +41,10 @@ function hackathonState(rawIssues) {
     const fields = workflowFields(issue.body);
     if (kind === 'Team') {
       if (!reference && textValue(issue.body)) {
-        const closed = (fields.get('Team type') ?? fields.get('Join requests')) === 'Closed';
-        teams.set(issue.number,{issue,title,closed,applications:new Map(),progress:[],submissions:[]});
+        const type = fields.get('Team type') ?? fields.get('Join requests');
+        const solo = type === 'Work solo';
+        const closed = solo || type === 'Closed';
+        teams.set(issue.number,{issue,title,solo,closed,applications:new Map(),progress:[],submissions:[]});
         signups.set(actor,issue.user.login);
       }
       continue;
@@ -87,9 +89,10 @@ function hackathonState(rawIssues) {
 const workflowForms = {
   Team:{heading:'Create a team',instructions:'The GitHub account that creates the team is its captain. Submit the prefilled issue on GitHub to publish your team.',fields:[
     {label:'Team name',key:'title',max:90},{label:'Project idea',key:'Idea',max:380},
-    {label:'Are you looking for teammates?',key:'Team type',options:[
-      {value:'Open',label:'Yes, we’re looking for teammates'},
-      {value:'Closed',label:'No, our team is set'},
+    {label:'How are you taking part?',key:'Team type',options:[
+      {value:'Open',label:'I’m looking for teammates'},
+      {value:'Closed',label:'I have my own team'},
+      {value:'Work solo',label:'Work solo'},
     ]},
     {label:'Roles you need',key:'Looking for',max:180,optional:true}]},
   Join:{heading:'Request to join',instructions:'Publish one GitHub issue per team using your own account. The draft tags the captain. Use the status link in your issue to check for a decision.',fields:[
@@ -222,7 +225,7 @@ function joinReceiptMessage(rawIssues, teams, receipt) {
   const teamId = Number(record.title.match(workflowRecord)[2]);
   const team = teams.find(item=>item.issue.number === teamId);
   if (!team) return `Request #${record.number} was published, but the team is unavailable.`;
-  if (team.closed) return `${team.title} already has its team. Your request did not go through.`;
+  if (team.closed) return `${team.title} isn’t looking for teammates. Your request did not go through.`;
   if (participant(record) === participant(team.issue)) {
     return `You are already the captain of ${team.title}. No join request is needed.`;
   }
@@ -271,7 +274,8 @@ function renderWorkflow(rawIssues) {
     details.open = teams.length === 1 || checkingSubmission;
     const members = [...team.applications.values()].filter(request => request.status === 'Accepted');
     const summary = workflowText('summary',`${team.title} · ${members.length+1} ${members.length?'members':'member'}`,details);
-    workflowText('span',team.closed ? ' · Team is set' : ' · Looking for teammates',summary);
+    const teamStatus = team.solo ? 'Working solo' : team.closed ? 'Team is set' : 'Looking for teammates';
+    workflowText('span',` · ${teamStatus}`,summary);
     if (team.submissions.length) workflowText('span',' · Final submitted',summary);
     const pending = [...team.applications.values()].filter(request=>request.status==='Pending').length;
     if (pending) workflowText('span',` · ${pending} pending`,summary);
