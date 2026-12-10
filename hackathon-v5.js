@@ -306,12 +306,16 @@ function renderWorkflow(rawIssues) {
     for (const update of [...team.progress].reverse()) {
       workflowLink(update.title,issueLink(update.issue.number),workflowText('div','',panel));
     }
-    if (team.submissions.length) workflowText('h4','Final submissions',panel);
+    if (team.submissions.length) {
+      workflowText('h4','Final submissions',panel);
+      workflowText('p','To make a correction, select Edit submission and choose Edit from the issue menu on GitHub. Save your changes, then select Refresh teams here.',panel).className = 'note';
+    }
     for (const entry of [...team.submissions].reverse()) {
       const row = workflowText('div','',panel);
       row.className='workflow-row';
       workflowText('strong',entry.title,row);
       workflowLink(`Receipt #${entry.issue.number} · ${new Date(entry.issue.created_at).toLocaleString()}`,issueLink(entry.issue.number),row);
+      workflowLink('Edit submission',issueLink(entry.issue.number),row).className = 'outline';
       if (entry.repository) workflowLink('Repository',entry.repository,row);
       if (entry.demo) workflowLink('Demo',entry.demo,row);
     }
