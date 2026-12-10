@@ -96,7 +96,7 @@ const workflowForms = {
     {label:'Skills and how you’d contribute',key:'Contribution',max:300}]},
   Progress:{heading:'Post a progress update',instructions:'The captain and confirmed team members can post updates.',fields:[
     {label:'Milestone',key:'title',max:90},{label:'What you completed',key:'Progress',max:420},{label:'Next steps or blockers',key:'Next steps',max:240,optional:true}]},
-  Final:{heading:'Submit the final project',instructions:'Use the GitHub account you used to create the team. Add a link to your code or demo, then publish the prefilled issue on GitHub.',fields:[
+  Final:{heading:'Submit the final project',instructions:'Add a link to your code or demo. Choose Continue to GitHub, then select Create on GitHub to submit. Use Check my submission in the issue to return here and see your receipt.',fields:[
     {label:'Project title',key:'title',max:90},{label:'What you built',key:'Summary',max:380},
     {label:'Repository URL',key:'Repository',max:200,type:'url',optional:true},
     {label:'Demo or video URL',key:'Demo',max:200,type:'url',optional:true}]},
@@ -184,6 +184,11 @@ function openWorkflowForm(kind, team) {
       back.hash = 'join-hackathon';
       body = `@${team.issue.user.login}, you have a new join request for team #${team.issue.number}.\n\n${body}\n\nRequest receipt: ${receipt}\n\n[Check join request status](${back.href})`;
     }
+    if (kind === 'Final') {
+      const back = new URL('https://neurips.nextgenius.com.au/');
+      back.hash = `team-${team.issue.number}`;
+      body += `\n\n[Check my submission](${back.href})`;
+    }
     location.assign(recordDraft(kind,title,team?.issue.number,body));
   };
   dialog.showModal();
@@ -255,7 +260,9 @@ function renderWorkflow(rawIssues) {
   for (const team of teams) {
     const details = workflowText('details','',container);
     details.className = 'team-entry';
-    details.open = teams.length === 1;
+    details.id = `team-${team.issue.number}`;
+    const checkingSubmission = location.hash === `#${details.id}`;
+    details.open = teams.length === 1 || checkingSubmission;
     const members = [...team.applications.values()].filter(request => request.status === 'Accepted');
     const summary = workflowText('summary',`${team.title} · ${members.length+1} ${members.length?'members':'member'}`,details);
     workflowText('span',team.closed ? ' · Team is set' : ' · Looking for teammates',summary);
@@ -276,6 +283,7 @@ function renderWorkflow(rawIssues) {
     if (!team.submissions.length) {
       if (submissionsOpen()) {
         workflowButton('Submit final project',()=>openWorkflowForm('Final',team),actions,'primary');
+        workflowText('span',`Only @${team.issue.user.login} can submit for this team.`,actions).className = 'note';
       } else {
         workflowText('span','Final submissions closed',actions);
       }
@@ -319,6 +327,13 @@ function renderWorkflow(rawIssues) {
       if (entry.repository) workflowLink('Repository',entry.repository,row);
       if (entry.demo) workflowLink('Demo',entry.demo,row);
     }
+    if (checkingSubmission && !team.submissions.length && !team.submissionProblem) {
+      workflowText('p','No final submission appears for this team yet. If you just submitted it on GitHub, try refreshing the board.',panel).className = 'note';
+      workflowButton('Refresh teams',()=>document.getElementById('refresh-workflow').click(),panel);
+    }
+  }
+  if (/^#team-[1-9]\d*$/.test(location.hash)) {
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
   return statuses;
 }
