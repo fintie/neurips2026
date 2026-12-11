@@ -108,15 +108,8 @@ selectTopic(selection.get('topic'), selection.get('group'));
 
 const repository = 'https://github.com/fintie/neurips2026';
 const api = 'https://api.github.com/repos/fintie/neurips2026/issues';
-const categories = {Intro:'Introductions', Research:'Research & papers', Hackathon:'Hackathon teams', Project:'Hackathon projects', Help:'Hackathon Q&A', Signup:'Hackathon signups'};
-const threadTitle = /^\[Meetup\]\s*\[(Intro|Research|Hackathon|Project|Help|Signup)\]\s*(.+)$/i;
-const threadList = byId('threads');
-const boardStatus = byId('board-status');
-const filter = byId('thread-kind');
 const composer = byId('composer');
-let issues = [];
-let currentTeamStatuses = new Map();
-let loaded = false;
+const editor = byId('post-editor');
 let request;
 
 async function githubJson(url, signal) {
@@ -124,67 +117,10 @@ async function githubJson(url, signal) {
   if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
   return response.json();
 }
-function dateLabel(date) {
-  return new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(new Date(date));
-}
-function addLink(text, url, parent) {
-  const link = element('a',text,parent);
-  link.href = url;
-  return link;
-}
-function postKind(label) {
-  return Object.keys(categories).find(key => key.toLowerCase() === label.toLowerCase());
-}
-function threadLink(number) { return `${repository}/issues/${number}`; }
-function renderThreads() {
-  threadList.replaceChildren();
-  if (!loaded) return;
-  const visible = issues.filter(issue => !filter.value || issue.kind === filter.value);
-  boardStatus.textContent = visible.length ? `${visible.length} discussion${visible.length === 1 ? '' : 's'}` : 'No discussions in this category. Start a post to begin.';
-  for (const thread of visible) {
-    const entry = element('details','',threadList);
-    entry.className = 'thread';
-    const heading = element('summary','',entry);
-    const meta = element('span',`${categories[thread.kind]} · ${thread.user.login} · ${dateLabel(thread.created_at)}`,heading);
-    meta.className = 'thread-meta';
-    element('strong', thread.displayTitle, heading).className = 'thread-title';
-    if (thread.kind === 'Signup') {
-      const statuses = currentTeamStatuses.get(thread.user.id) || [];
-      element('span',statuses.length ? statuses.join(' · ') : 'No team application on file',heading).className = 'thread-title';
-    }
-    element('span', `${thread.comments} comment${thread.comments === 1 ? '' : 's'}`, heading).className = 'thread-count';
-    const body = element('div','',entry);
-    body.className = 'thread-body';
-    element('p',thread.body || '',body).className = 'post-text';
-    const commentList = element('div','',body);
-    let fetched = false;
-    entry.addEventListener('toggle', async () => {
-      if (!entry.open || fetched || !thread.comments) return;
-      fetched = true;
-      commentList.textContent = 'Loading replies…';
-      try {
-        const comments = await githubJson(`${api}/${thread.number}/comments?per_page=30`);
-        commentList.replaceChildren();
-        for (const comment of comments) {
-          const row = element('article','',commentList);
-          row.className = 'reply';
-          element('strong',`${comment.user?.login || 'GitHub user'} · ${dateLabel(comment.created_at)}`,row);
-          element('p',comment.body || '',row).className = 'post-text';
-        }
-        if (thread.comments > comments.length) addLink('Read more replies on GitHub',threadLink(thread.number),commentList);
-      } catch {
-        fetched = false;
-        commentList.textContent = 'Replies are available in the GitHub discussion.';
-      }
-    });
-    addLink(thread.locked ? 'Open on GitHub' : 'Comment on GitHub', threadLink(thread.number), body).className = 'outline';
-  }
-}
-async function loadThreads() {
+async function loadTeamBoard() {
   request?.abort();
   const controller = new AbortController();
   request = controller;
-  boardStatus.textContent = 'Loading discussions…';
   byId('workflow-status').textContent = 'Loading the team board…';
   try {
     const response = [];
@@ -194,28 +130,16 @@ async function loadThreads() {
       if (batch.length < 100) break;
     }
     if (controller.signal.aborted) return;
-    currentTeamStatuses = renderWorkflow(response);
-    issues = response.filter(issue=>issue.state==='open').sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).flatMap(issue => {
-      const match = issue.title.match(threadTitle);
-      return match && !issue.pull_request && issue.user
-        ? [{...issue,kind:postKind(match[1]),displayTitle:match[2]}]
-        : [];
-    });
-    loaded = true;
-    renderThreads();
+    renderWorkflow(response);
   } catch (error) {
     if (error.name === 'AbortError') return;
-    boardStatus.textContent = 'Couldn’t load discussions. Try Refresh or use the GitHub link below.';
     byId('workflow-status').textContent = 'Couldn’t refresh team records. Try Refresh teams.';
   }
 }
-byId('refresh').onclick = loadThreads;
-byId('refresh-workflow').onclick = loadThreads;
-filter.onchange = renderThreads;
+byId('refresh-workflow').onclick = loadTeamBoard;
 function openComposer(kind) {
-  composer.hidden = false;
   byId('post-kind').value = kind;
-  location.hash = 'discussions';
+  editor.showModal();
   byId('post-title').focus();
 }
 function publishDraft(kind, title, body) {
@@ -227,14 +151,6 @@ function publishDraft(kind, title, body) {
 const signup = byId('hackathon-signup');
 for (const button of document.querySelectorAll('[data-compose]')) {
   button.onclick = () => openComposer(button.dataset.compose);
-}
-for (const button of document.querySelectorAll('[data-browse]')) {
-  button.onclick = () => {
-    filter.value = button.dataset.browse;
-    renderThreads();
-    location.hash = 'discussions';
-    filter.focus();
-  };
 }
 byId('register-now').onclick = () => {
   byId('signup-later').open = true;
@@ -259,11 +175,7 @@ signup.onsubmit = event => {
   if (goal) body.push(`Project interests: ${goal}`);
   publishDraft('Signup',`Hackathon registration for ${name}`,body.join('\n\n'));
 };
-byId('start-post').onclick = () => openComposer('Intro');
-byId('cancel-post').onclick = () => {
-  composer.hidden = true;
-  byId('start-post').focus();
-};
+byId('cancel-post').onclick = () => editor.close();
 composer.onsubmit = event => {
   event.preventDefault();
   const title = byId('post-title').value.trim();
@@ -275,6 +187,6 @@ composer.onsubmit = event => {
   publishDraft(byId('post-kind').value,title,body);
 };
 window.addEventListener('pageshow', event => {
-  if (event.persisted) loadThreads();
+  if (event.persisted) loadTeamBoard();
 });
-loadThreads();
+loadTeamBoard();
