@@ -56,9 +56,11 @@ function hackathonState(rawIssues) {
       if (!reference && textValue(issue.body)) {
         const type = fields.get('Team type') ?? fields.get('Join requests');
         const solo = type === 'Work solo';
+        const lookingFor = textValue(fields.get('Looking for'));
+        const recruiting = type === 'Open' || (!type && Boolean(lookingFor) && !/^(n\/?a|none|no|-)$/i.test(lookingFor));
         const closed = solo || type === 'Closed';
         const teammates = type === 'Closed' ? teammateHandles(fields.get('Teammates'), issue.user.login) : [];
-        teams.set(issue.number,{issue,title,solo,closed,teammates,applications:new Map(),progress:[],submissions:[]});
+        teams.set(issue.number,{issue,title,solo,closed,recruiting,teammates,applications:new Map(),progress:[],submissions:[]});
         signups.set(actor,issue.user.login);
       }
       continue;
@@ -230,21 +232,6 @@ function openWorkflowForm(kind, team) {
   dialog.showModal();
 }
 
-function teamStatuses(teams) {
-  const statuses = new Map();
-  function add(id, status) {
-    if (!statuses.has(id)) statuses.set(id,[]);
-    statuses.get(id).push(status);
-  }
-  for (const team of teams) {
-    add(participant(team.issue), `${team.title} · Captain`);
-    for (const application of team.applications.values()) {
-      add(participant(application.issue), `${team.title} · ${application.status}`);
-    }
-  }
-  return statuses;
-}
-
 function joinReceiptMessage(rawIssues, teams, receipt) {
   const record = rawIssues.find(issue => !issue.pull_request &&
     issue.title.match(workflowRecord)?.[1] === 'Join' && workflowFields(issue.body).get('Request receipt') === receipt);
@@ -275,34 +262,30 @@ function showJoinReceipt(rawIssues, teams) {
 }
 
 function renderWorkflow(rawIssues) {
-  const {teams,registrations,participants} = hackathonState(rawIssues);
-  const statuses = teamStatuses(teams);
+  const {teams} = hackathonState(rawIssues);
   showJoinReceipt(rawIssues,teams);
-  const roster = document.getElementById('workflow-participants');
-  roster.replaceChildren();
-  if (!participants.size) workflowText('li','No registrations yet.',roster);
-  for (const [id,login] of [...participants].sort((a,b)=>a[1].localeCompare(b[1]))) {
-    workflowText('li',`@${login} · ${statuses.get(id)?.join(' · ') || 'No team application yet'}`,roster);
-  }
   document.getElementById('deadline-status').hidden = submissionsOpen();
   const container = document.getElementById('workflow-teams');
-  const status = document.getElementById('workflow-status');
-  status.textContent = `${registrations} registered · ${teams.length} ${teams.length===1?'team':'teams'} · ${teams.filter(team=>team.submissions.length).length} with a final submission · ${teams.reduce((total,team)=>total+[...team.applications.values()].filter(request=>request.status==='Pending').length,0)} pending join requests`;
+  document.getElementById('workflow-status').textContent = '';
+  const selectedTeam = /^#team-([1-9]\d*)$/.exec(location.hash);
+  const visibleTeams = selectedTeam ? teams.filter(team=>team.issue.number===Number(selectedTeam[1]))
+    : teams.filter(team=>team.recruiting);
   container.replaceChildren();
-  if (!teams.length) {
-    workflowText('p','No teams yet. Create a team to get started.',container);
-    return statuses;
+  if (selectedTeam) workflowLink('Back to teams looking for teammates','#workflow-title',container);
+  if (!visibleTeams.length) {
+    workflowText('p',selectedTeam ? 'Team not found. Check the GitHub issue number.' : 'No teams are currently looking for teammates.',container);
+    return;
   }
-  for (const team of teams) {
+  for (const team of visibleTeams) {
     const details = workflowText('details','',container);
     details.className = 'team-entry';
     details.id = `team-${team.issue.number}`;
     const checkingSubmission = location.hash === `#${details.id}`;
-    details.open = teams.length === 1 || checkingSubmission;
+    details.open = visibleTeams.length === 1 || checkingSubmission;
     const members = [...team.applications.values()].filter(request => request.status === 'Accepted');
     const roster = [team.issue.user.login,...team.teammates,...members.map(request=>request.issue.user.login)];
     const summary = workflowText('summary',`${team.title} · ${roster.length} ${roster.length === 1 ? 'member' : 'members'}`,details);
-    const teamStatus = team.solo ? 'Working solo' : team.closed ? 'Team is set' : 'Looking for teammates';
+    const teamStatus = team.solo ? 'Working solo' : team.closed ? 'Team is set' : team.recruiting ? 'Looking for teammates' : 'Recruiting status not specified';
     workflowText('span',` · ${teamStatus}`,summary);
     if (team.submissions.length) workflowText('span',' · Final submitted',summary);
     const pending = [...team.applications.values()].filter(request=>request.status==='Pending').length;
@@ -314,7 +297,7 @@ function renderWorkflow(rawIssues) {
     workflowText('p',`Roster: ${roster.map(name=>'@'+name).join(', ')}`,panel);
     const actions = workflowText('div','',panel);
     actions.className='actions';
-    if (!team.closed) {
+    if (team.recruiting) {
       workflowButton('Request to join',()=>openWorkflowForm('Join',team),actions);
     }
     workflowButton('Post progress',()=>openWorkflowForm('Progress',team),actions);
@@ -373,7 +356,6 @@ function renderWorkflow(rawIssues) {
   if (/^#team-[1-9]\d*$/.test(location.hash)) {
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
-  return statuses;
 }
 
 document.getElementById('create-team').onclick = () => openWorkflowForm('Team');

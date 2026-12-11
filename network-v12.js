@@ -148,33 +148,20 @@ function publishDraft(kind, title, body) {
   draft.searchParams.set('body', body);
   location.assign(draft.href);
 }
-const signup = byId('hackathon-signup');
 for (const button of document.querySelectorAll('[data-compose]')) {
   button.onclick = () => openComposer(button.dataset.compose);
 }
-byId('register-now').onclick = () => {
-  byId('signup-later').open = true;
-  byId('signup-name').focus();
-};
-byId('cancel-signup').onclick = () => {
-  const section = byId('signup-later');
-  section.open = false;
-  section.querySelector('summary').focus();
-};
-signup.onsubmit = event => {
+byId('open-team-form').onsubmit = event => {
   event.preventDefault();
-  const fields = ['signup-name','signup-skills','signup-availability'];
-  const blank = fields.find(id => !byId(id).value.trim());
-  if (blank) { byId(blank).focus(); return; }
-  const name = byId('signup-name').value.trim();
-  const status = byId('signup-status').value;
-  const skills = byId('signup-skills').value.trim();
-  const availability = byId('signup-availability').value.trim();
-  const goal = byId('signup-goal').value.trim();
-  const body = [`Team status: ${status}`, `Skills or interests: ${skills}`, `Availability: ${availability}`];
-  if (goal) body.push(`Project interests: ${goal}`);
-  publishDraft('Signup',`Hackathon registration for ${name}`,body.join('\n\n'));
+  const number = byId('team-number').value;
+  if (!/^[1-9]\d*$/.test(number)) return;
+  const hash = `#team-${number}`;
+  if (location.hash === hash) loadTeamBoard();
+  else location.hash = hash;
 };
+window.addEventListener('hashchange', () => {
+  if (/^#team-[1-9]\d*$/.test(location.hash) || location.hash === '#workflow-title') loadTeamBoard();
+});
 byId('cancel-post').onclick = () => editor.close();
 composer.onsubmit = event => {
   event.preventDefault();
